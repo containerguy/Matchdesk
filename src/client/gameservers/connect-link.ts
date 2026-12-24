@@ -1,13 +1,14 @@
 import type { ServerStatus } from "../types/core";
 
 /** Zusatzhinweis unter dem Verbinden-Knopf. */
-export type ConnectHint = "ut2004Setup" | "factorioSteam";
+export type ConnectHint = "ut2004Setup" | "factorioSteam" | "bedrockAdd";
 
 export type ConnectAction =
   | { kind: "link"; href: string; text: string; hint?: ConnectHint }
   | { kind: "copy"; text: string };
 
 const MINECRAFT_DEFAULT_PORT = 25565;
+const BEDROCK_DEFAULT_PORT = 19132;
 /** Steam-App-ID von Factorio. */
 const FACTORIO_STEAM_APP_ID = 427520;
 
@@ -25,6 +26,11 @@ export const UT2004_PROTOCOL_REMOVE_REG = "/downloads/ut2004-protocol-remove.reg
  * - `ut2004://ip:port` öffnet UT2004 direkt auf dem Server (Protokoll einmalig per .reg registrieren).
  * - `steam://run/427520//--mp-connect ip:port/` startet die Steam-Version von Factorio mit
  *   `--mp-connect`; Steam fragt beim ersten Mal ggf. nach, ob die Startparameter in Ordnung sind.
+ *
+ * `bedrock`: `minecraft://?addExternalServer=Name|host:port` trägt den Server in Minecraft Bedrock
+ * (Windows, iOS, Android) unter „Server“ ein. Nicht offiziell dokumentiert (vgl. MCPE-101348),
+ * deshalb steht die Adresse zusätzlich zum Kopieren daneben. Konsolen kennen keine eigenen Server.
+ * Bedrock fragt Adresse und Port getrennt ab; der Standardport 19132 wird nicht angehängt.
  */
 export function buildConnectAction(
   status: Pick<ServerStatus, "host" | "port" | "connectScheme"> & Partial<Pick<ServerStatus, "connectIp">>
@@ -51,6 +57,16 @@ export function buildConnectAction(
         kind: "copy",
         text: status.port === MINECRAFT_DEFAULT_PORT ? status.host : hostPort
       };
+    case "bedrock": {
+      // Name in der Serverliste = Host; die Pipe (%7C) trennt Name und Adresse.
+      const name = status.host.replace(/\|/g, " ");
+      return {
+        kind: "link",
+        href: `minecraft://?addExternalServer=${encodeURIComponent(name)}%7C${status.host}:${status.port}`,
+        text: status.port === BEDROCK_DEFAULT_PORT ? status.host : hostPort,
+        hint: "bedrockAdd"
+      };
+    }
     case "copy":
     default:
       return { kind: "copy", text: hostPort };

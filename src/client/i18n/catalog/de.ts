@@ -382,6 +382,8 @@ export const deMessages = {
   "events.server.ut2004Setup.remove": "wieder entfernen",
   "events.server.factorioSteam":
     "Startet die Steam-Version von Factorio. Steam fragt beim ersten Mal ggf. nach, ob die Startparameter in Ordnung sind. Factorio ohne Steam: „Adresse kopieren“ und im Spiel Mehrspieler → Direkt verbinden.",
+  "events.server.bedrockAdd":
+    "Fügt den Server in Minecraft Bedrock (Windows, Handy, Tablet) unter Spielen → Server hinzu; danach dort antippen. Klappt der Knopf nicht: Server hinzufügen, Adresse und Port von oben eintragen. Xbox, PlayStation und Switch können keine eigenen Server eintragen.",
   "events.server.start": "Start",
   "events.server.stop": "Stopp",
   "events.server.restart": "Neustart",
@@ -696,6 +698,7 @@ export const deMessages = {
   "admin.amp.bindings.scheme.ut2004": "UT2004-Link (ut2004://)",
   "admin.amp.bindings.scheme.factorio": "Factorio über Steam (steam://run)",
   "admin.amp.bindings.scheme.minecraft": "Minecraft (Adresse kopieren)",
+  "admin.amp.bindings.scheme.bedrock": "Minecraft Bedrock (minecraft://, Server hinzufügen)",
   "admin.amp.bindings.scheme.copy": "Adresse kopieren",
   "admin.amp.bindings.enabled": "Aktiv",
   "admin.amp.bindings.autoStop": "Leerlauf-Stopp erlauben",

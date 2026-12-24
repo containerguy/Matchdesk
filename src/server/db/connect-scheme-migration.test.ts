@@ -82,3 +82,38 @@ describe("0023_connect_scheme_ut2004_factorio migration", () => {
     expect(event.server_binding_id).toBeNull();
   });
 });
+
+describe("0041_connect_scheme_bedrock migration", () => {
+  const BEDROCK_MIGRATION = "0041_connect_scheme_bedrock.sql";
+
+  it("erlaubt das Schema bedrock und behält Bindungen samt Event-Zuordnung", () => {
+    const sqlite = new Database(":memory:");
+    applyMigrations(sqlite, (file) => file < BEDROCK_MIGRATION);
+
+    insertBinding(sqlite, "b-mc", "Minecraft", "minecraft");
+    sqlite.pragma("foreign_keys = OFF");
+    sqlite
+      .prepare(
+        "INSERT INTO main_events (id, name, created_by_user_id, created_at, updated_at) VALUES ('m1', 'LAN', 'u1', ?, ?)"
+      )
+      .run(ts, ts);
+    sqlite
+      .prepare("INSERT INTO main_event_servers (main_event_id, binding_id, created_at) VALUES ('m1', 'b-mc', ?)")
+      .run(ts);
+    sqlite.pragma("foreign_keys = ON");
+    expect(() => insertBinding(sqlite, "b-be-old", "Bedrock", "bedrock")).toThrow(/CHECK/);
+
+    applyMigrations(sqlite, (file) => file === BEDROCK_MIGRATION);
+
+    expect(sqlite.prepare("SELECT connect_scheme FROM game_server_bindings WHERE id = 'b-mc'").get()).toEqual({
+      connect_scheme: "minecraft"
+    });
+    insertBinding(sqlite, "b-be", "Minecraft Bedrock", "bedrock");
+    expect(() => insertBinding(sqlite, "b-x", "Quake", "quake")).toThrow(/CHECK/);
+    expect(() => insertBinding(sqlite, "b-be-2", "Minecraft Bedrock", "bedrock")).toThrow(/UNIQUE/);
+
+    // Zuordnung Event -> Server zeigt weiter auf game_server_bindings (ON DELETE CASCADE)
+    sqlite.prepare("DELETE FROM game_server_bindings WHERE id = 'b-mc'").run();
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM main_event_servers").get()).toEqual({ n: 0 });
+  });
+});
