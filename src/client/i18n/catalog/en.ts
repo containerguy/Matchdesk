@@ -383,6 +383,8 @@ export const enMessages: { [K in keyof typeof deMessages]: string } = {
   "events.server.ut2004Setup.remove": "remove again",
   "events.server.factorioSteam":
     "Launches the Steam version of Factorio. Steam may ask once whether the launch options are OK. Factorio without Steam: “Copy address”, then in the game Multiplayer → Connect to address.",
+  "events.server.bedrockAdd":
+    "Adds the server in Minecraft Bedrock (Windows, phone, tablet) under Play → Servers; then tap it there. Button does nothing? Add Server and enter address and port from above. Xbox, PlayStation and Switch cannot add custom servers.",
   "events.server.start": "Start",
   "events.server.stop": "Stop",
   "events.server.restart": "Restart",
@@ -698,6 +700,7 @@ export const enMessages: { [K in keyof typeof deMessages]: string } = {
   "admin.amp.bindings.scheme.ut2004": "UT2004 link (ut2004://)",
   "admin.amp.bindings.scheme.factorio": "Factorio via Steam (steam://run)",
   "admin.amp.bindings.scheme.minecraft": "Minecraft (copy address)",
+  "admin.amp.bindings.scheme.bedrock": "Minecraft Bedrock (minecraft://, add server)",
   "admin.amp.bindings.scheme.copy": "Copy address",
   "admin.amp.bindings.enabled": "Enabled",
   "admin.amp.bindings.autoStop": "Allow idle stop",

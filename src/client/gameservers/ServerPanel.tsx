@@ -128,6 +128,9 @@ export function ServerPanel({ bindingId, status, canManage, busy, onAction }: Se
           </a>
         </p>
       ) : null}
+      {connect?.kind === "link" && connect.hint === "bedrockAdd" ? (
+        <p className="muted server-connect-hint">{t("events.server.bedrockAdd")}</p>
+      ) : null}
       {connect?.kind === "link" && connect.hint === "factorioSteam" ? (
         <p className="muted server-connect-hint">{t("events.server.factorioSteam")}</p>
       ) : null}
@@ -192,7 +195,14 @@ export function ServerPanel({ bindingId, status, canManage, busy, onAction }: Se
       ) : null}
 
       {canManage && botsOpen && botKind ? <ServerBots bindingId={bindingId} kind={botKind} /> : null}
-      {canManage && consoleOpen ? <ServerConsole bindingId={bindingId} game={status?.game ?? null} host={status?.host ?? ""} /> : null}
+      {canManage && consoleOpen ? (
+        <ServerConsole
+          bindingId={bindingId}
+          game={status?.game ?? null}
+          host={status?.host ?? ""}
+          connectScheme={status?.connectScheme ?? null}
+        />
+      ) : null}
     </section>
   );
 }
