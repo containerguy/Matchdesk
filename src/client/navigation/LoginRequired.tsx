@@ -1,6 +1,7 @@
 import React from "react";
 import { useI18n } from "../i18n/I18nContext";
 import type { MessageKey } from "../i18n/catalog/index";
+import { rememberReturnAfterLogin } from "./return-after-login";
 
 /** Hinweis für Gäste auf Seiten, die nur angemeldet Sinn ergeben. */
 export function LoginRequired({ eyebrowKey }: { eyebrowKey: MessageKey }) {
@@ -10,7 +11,7 @@ export function LoginRequired({ eyebrowKey }: { eyebrowKey: MessageKey }) {
       <p className="eyebrow">{t(eyebrowKey)}</p>
       <h2>{t("main.guest.title")}</h2>
       <p className="muted">{t("main.guest.body")}</p>
-      <a className="text-link" href="#login">
+      <a className="text-link" href="#login" onClick={() => rememberReturnAfterLogin(window.location.hash)}>
         {t("main.guest.login")}
       </a>
     </section>
