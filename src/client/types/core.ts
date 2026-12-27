@@ -386,6 +386,29 @@ export type GameEvent = {
   createdByUsername: string;
   joinedCount: number;
   myParticipation: "joined" | "declined" | null;
+  /** 0042: Teams sind ausgelost (ältere Server lassen das Feld weg). */
+  teamsDrawn?: boolean;
+  /** 0042: eigenes Team (1-basiert), wenn dabei und zugeteilt. */
+  myTeam?: number | null;
+};
+
+export type RoundTeamPlayer = { userId: string; name: string; skill?: number | null };
+
+export type RoundTeams = {
+  roundId: string;
+  selfUserId: string;
+  canManage: boolean;
+  isJoined: boolean;
+  players: RoundTeamPlayer[];
+  myWishes: string[];
+  teams: null | {
+    teamCount: number;
+    useSkill: boolean;
+    drawnAt: string;
+    drawnByUsername: string | null;
+    teams: Array<{ index: number; members: RoundTeamPlayer[]; skillSum?: number }>;
+    unassigned: RoundTeamPlayer[];
+  };
 };
 
 export type AuditLogEntry = {

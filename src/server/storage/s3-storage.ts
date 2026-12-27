@@ -90,6 +90,11 @@ export const restorableTables = [
   "calendar_feed_tokens",
   "game_events",
   "participations",
+  // 0042: Teams je Runde (nach Runden und Benutzern), Spielstärke je Spiel
+  "round_team_draws",
+  "round_team_members",
+  "round_team_wishes",
+  "player_skills",
   "app_settings",
   "audit_logs",
   "invite_codes",
