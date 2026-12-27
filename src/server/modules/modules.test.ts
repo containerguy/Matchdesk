@@ -108,14 +108,30 @@ function demoManifest(version: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-function buildPackage(version: string, options: { migrations?: Record<string, string>; manifest?: Record<string, unknown> } = {}) {
+const KIOSK_SERVER = `
+export function register(ctx) {
+  ctx.kiosk.provide((scope) => {
+    const mode = globalThis.__kioskMode ?? "ok";
+    if (mode === "fail") throw new Error("kaputt");
+    if (mode === "empty") return null;
+    if (mode === "huge") return { text: "x".repeat(300 * 1024) };
+    if (mode === "slow") return new Promise(() => undefined);
+    return { scope };
+  });
+}
+`;
+
+function buildPackage(
+  version: string,
+  options: { migrations?: Record<string, string>; manifest?: Record<string, unknown>; server?: string } = {}
+) {
   const migrations = options.migrations ?? {
     "0001_init.sql":
       "CREATE TABLE IF NOT EXISTS demo_notes (id TEXT PRIMARY KEY, text TEXT NOT NULL, user_id TEXT REFERENCES users(id) ON DELETE CASCADE);"
   };
   return createTarGz([
     { path: "package/manifest.json", data: JSON.stringify(options.manifest ?? demoManifest(version)) },
-    { path: "package/server.mjs", data: DEMO_SERVER },
+    { path: "package/server.mjs", data: options.server ?? DEMO_SERVER },
     { path: "package/client.mjs", data: "export default function createModule() { return { pages: [] }; }" },
     { path: "package/i18n/de.json", data: JSON.stringify({ "demo.title": "Demo" }) },
     ...Object.entries(migrations).map(([name, sql]) => ({ path: `package/migrations/${name}`, data: sql })),
@@ -487,6 +503,76 @@ describe("Modulverwaltung", () => {
     } finally {
       context.sqlite.close();
     }
+  });
+
+  it("zeigt Kiosk-Tafeln von Modulen nur für sichtbare Events und lässt fehlerhafte weg", async () => {
+    publish([{ version: "1.0.0", pkg: buildPackage("1.0.0", { manifest: demoManifest("1.0.0", { kiosk: true }), server: KIOSK_SERVER }) }]);
+    const app = await start();
+    const admin = await adminSession(app);
+    const sourceId = await addDemoSource(admin);
+    await installAndEnable(admin, sourceId);
+    const secret = "kiosk-modul-geheimnis";
+    await admin.agent
+      .put("/api/admin/settings")
+      .set(CSRF_HEADER, admin.csrf)
+      .send({ kioskStreamEnabled: true, kioskStreamPath: "stream", kioskStreamSecret: secret })
+      .expect(200);
+    const event = async (name: string, visibility: "public" | "private") => {
+      const id = (
+        await admin.agent.post("/api/main-events").set(CSRF_HEADER, admin.csrf).send({ name, visibility }).expect(201)
+      ).body.mainEvent.id as string;
+      await admin.agent.post(`/api/main-events/${id}/start`).set(CSRF_HEADER, admin.csrf).send({}).expect(200);
+      return id;
+    };
+    const lan = await event("LAN", "public");
+    const hidden = await event("Geheim", "private");
+    const state = globalThis as { __kioskMode?: string };
+    try {
+      state.__kioskMode = "ok";
+      // Ohne Schlüssel keine Daten, auch nicht von Modulen.
+      await request(app.app).get("/api/kiosk/events?id=falsch").expect(403);
+      const all = (await request(app.app).get(`/api/kiosk/events?id=${secret}&locale=en`).expect(200)).body;
+      expect(all.modules).toEqual([
+        expect.objectContaining({
+          id: "demo",
+          version: "1.0.0",
+          clientUrl: "/modules/demo/1.0.0/client.mjs",
+          i18n: expect.objectContaining({ de: { "demo.title": "Demo" } }),
+          data: { scope: { mainEventIds: [lan], includeUnassigned: true, locale: "en" } }
+        })
+      ]);
+      // Bewusst gewähltes Event: auch privat, aber nur dieses.
+      const chosen = (await request(app.app).get(`/api/kiosk/events?id=${secret}&event=${hidden}`).expect(200)).body;
+      expect(chosen.modules[0].data).toEqual({ scope: { mainEventIds: [hidden], includeUnassigned: false, locale: "de" } });
+
+      for (const mode of ["fail", "empty", "huge", "slow"]) {
+        state.__kioskMode = mode;
+        const body = (await request(app.app).get(`/api/kiosk/events?id=${secret}`).expect(200)).body;
+        expect(body.modules).toEqual([]);
+        expect(body.mainEvents.map((entry: { id: string }) => entry.id)).toEqual([lan]);
+      }
+
+      state.__kioskMode = "ok";
+      await admin.agent.post("/api/admin/modules/demo/disable").set(CSRF_HEADER, admin.csrf).send({}).expect(200);
+      expect((await request(app.app).get(`/api/kiosk/events?id=${secret}`).expect(200)).body.modules).toEqual([]);
+    } finally {
+      delete state.__kioskMode;
+    }
+  });
+
+  it("lehnt ctx.kiosk.provide ohne kiosk im Manifest ab", async () => {
+    publish([{ version: "1.0.0", pkg: buildPackage("1.0.0", { server: KIOSK_SERVER }) }]);
+    const app = await start();
+    const admin = await adminSession(app);
+    const sourceId = await addDemoSource(admin);
+    await admin.agent
+      .post("/api/admin/modules/install")
+      .set(CSRF_HEADER, admin.csrf)
+      .send({ sourceId, moduleId: "demo", confirm: true })
+      .expect(200);
+    const enabled = await admin.agent.post("/api/admin/modules/demo/enable").set(CSRF_HEADER, admin.csrf).send({});
+    expect(enabled.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(enabled.body)).toContain("kiosk");
   });
 
   it("gibt Modulen den rohen JSON-Body ihrer Anfragen, dem Kern nicht", async () => {

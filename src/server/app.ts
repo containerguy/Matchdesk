@@ -122,7 +122,7 @@ export async function createMatchdeskApp(options: CreateMatchdeskAppOptions = {}
   app.use("/api/push", createPushRouter(context));
   app.use("/api/notifications", createNotificationRouter(context));
   app.use("/api/realtime", createRealtimeRouter(context));
-  app.use("/api/kiosk", createKioskRouter(context));
+  app.use("/api/kiosk", createKioskRouter(context, modules));
   app.use("/api/integrations/amp", createAmpIntegrationRouter(context));
   app.use("/api/modules", createPublicModulesRouter(context, modules));
   // Übergang für eine Version: Pizza war bis 0.16 unter /api/pizza eingebaut. Die alten Pfade werden

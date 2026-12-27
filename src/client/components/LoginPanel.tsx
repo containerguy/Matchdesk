@@ -1,4 +1,5 @@
 import React, { FormEvent, useEffect, useState } from "react";
+import { takeReturnAfterLogin } from "../navigation/return-after-login";
 import type { ApiToken, AppSettings, User, UserSession } from "../types/core";
 import { requestJson } from "../api/request";
 import { clearCsrfToken, primeCsrfToken } from "../api/csrf";
@@ -327,6 +328,9 @@ export function LoginPanel({
       setCode("");
       setDeviceName("");
       setMessage(t("login.msg.loggedIn"));
+      // Kam der Gast von einer Seite, die Anmeldung braucht (z. B. Check-in-Link), dorthin zurück.
+      const returnTo = takeReturnAfterLogin();
+      if (returnTo) window.location.hash = returnTo;
     } catch (caught) {
       setError(getErrorMessage(caught, locale));
     } finally {

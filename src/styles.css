@@ -3459,6 +3459,15 @@ button.side-panel__close {
   font-size: clamp(1.3rem, 2.2vw, 2rem);
 }
 
+/* Kiosk-Tafeln von Modulen (Manifest `kiosk`) unter den Runden. */
+.kiosk-module-panel:empty {
+  display: none;
+}
+
+* + .kiosk-module-panel {
+  margin-top: clamp(20px, 3vw, 40px);
+}
+
 /* Speichern-Leiste in Einstellungsformularen: klebt bei ungespeicherten Änderungen unten. */
 .save-bar {
   display: flex;
