@@ -386,9 +386,9 @@ export type GameEvent = {
   createdByUsername: string;
   joinedCount: number;
   myParticipation: "joined" | "declined" | null;
-  /** 0042: Teams sind ausgelost (ältere Server lassen das Feld weg). */
+  /** 0043: Teams sind ausgelost (ältere Server lassen das Feld weg). */
   teamsDrawn?: boolean;
-  /** 0042: eigenes Team (1-basiert), wenn dabei und zugeteilt. */
+  /** 0043: eigenes Team (1-basiert), wenn dabei und zugeteilt. */
   myTeam?: number | null;
 };
 

@@ -246,7 +246,7 @@ export function refreshEventStatuses(context: DatabaseContext) {
   return changed;
 }
 
-/** 0042: Sind Teams ausgelost, und in welchem Team (1-basiert) ist der angemeldete Betrachter? */
+/** 0043: Sind Teams ausgelost, und in welchem Team (1-basiert) ist der angemeldete Betrachter? */
 function teamSummary(context: DatabaseContext, eventId: string, joinedUserId: string | undefined) {
   const draw = context.db
     .select({ teamCount: roundTeamDraws.teamCount })
@@ -645,7 +645,7 @@ export function createEventRouter(context: DatabaseContext) {
         .run();
 
       if (parsed.data.status !== "joined") {
-        // 0042: Wer absagt, verliert Teamplatz und eigene Wunschpartner; kommt er zurück, steht er „ohne Team“.
+        // 0043: Wer absagt, verliert Teamplatz und eigene Wunschpartner; kommt er zurück, steht er „ohne Team“.
         context.db
           .delete(roundTeamMembers)
           .where(and(eq(roundTeamMembers.eventId, event.id), eq(roundTeamMembers.userId, actor.id)))

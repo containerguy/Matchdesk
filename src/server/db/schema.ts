@@ -481,7 +481,7 @@ export const participations = sqliteTable(
   (table) => [uniqueIndex("participations_event_user_unique").on(table.eventId, table.userId)]
 );
 
-/** 0042: Teams-Auslosung je Runde (eine Auslosung je Runde, neu auslosen überschreibt). */
+/** 0043: Teams-Auslosung je Runde (eine Auslosung je Runde, neu auslosen überschreibt). */
 export const roundTeamDraws = sqliteTable("round_team_draws", {
   eventId: text("event_id")
     .primaryKey()
@@ -506,7 +506,7 @@ export const roundTeamMembers = sqliteTable(
   (table) => [primaryKey({ columns: [table.eventId, table.userId] })]
 );
 
-/** 0042: Wunschpartner je Runde; zählen beim Auslosen nur gegenseitig. */
+/** 0043: Wunschpartner je Runde; zählen beim Auslosen nur gegenseitig. */
 export const roundTeamWishes = sqliteTable(
   "round_team_wishes",
   {
@@ -524,7 +524,7 @@ export const roundTeamWishes = sqliteTable(
   (table) => [primaryKey({ columns: [table.eventId, table.userId, table.partnerUserId] })]
 );
 
-/** 0042: Spielstärke 1–5 je Benutzer und Spiel, von Orgas gesetzt und nur für sie sichtbar. */
+/** 0043: Spielstärke 1–5 je Benutzer und Spiel, von Orgas gesetzt und nur für sie sichtbar. */
 export const playerSkills = sqliteTable(
   "player_skills",
   {

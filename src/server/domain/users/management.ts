@@ -201,7 +201,7 @@ export function softDeleteUser(
 
   context.sqlite.transaction(() => {
     context.db.delete(participations).where(eq(participations.userId, existing.id)).run();
-    // 0042: Teamzuordnung, Wunschpartner und Spielstärken sind personenbezogen.
+    // 0043: Teamzuordnung, Wunschpartner und Spielstärken sind personenbezogen.
     context.db.delete(roundTeamMembers).where(eq(roundTeamMembers.userId, existing.id)).run();
     context.db
       .delete(roundTeamWishes)
