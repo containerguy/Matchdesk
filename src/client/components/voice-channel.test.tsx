@@ -40,6 +40,11 @@ describe("VoiceChannelLink", () => {
     expect(link.textContent).toContain("TeamSpeak");
   });
 
+  it("zeigt bei unbekannten Web-Links den Host", () => {
+    render(<VoiceChannelLink url="https://meet.example.org/raum" kind="link" />);
+    expect(container.querySelector("a")!.textContent).toContain("Sprachkanal (meet.example.org)");
+  });
+
   it("rendert nichts für unsichere Links", () => {
     render(<VoiceChannelLink url="javascript:alert(1)" kind="link" />);
     expect(container.querySelector("a")).toBeNull();

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { isValidVoiceUrl, type VoiceChannelKind } from "../../shared/voice-channel";
+import { isValidVoiceUrl, parseVoiceUrl, type VoiceChannelKind } from "../../shared/voice-channel";
 import { useI18n } from "../i18n/I18nContext";
 import type { MessageKey } from "../i18n/catalog/index";
 
@@ -21,8 +21,10 @@ export function VoiceChannelLink({
   className?: string;
 }) {
   const { t } = useI18n();
-  if (!isValidVoiceUrl(url)) return null;
-  const app = t(voiceKindLabelKey(kind));
+  const parsed = parseVoiceUrl(url);
+  if (!parsed) return null;
+  // Unbekannte Web-Links tragen den Host in der Beschriftung, damit niemand blind auf eine fremde Seite klickt.
+  const app = kind === "link" ? `${t(voiceKindLabelKey(kind))} (${parsed.hostname})` : t(voiceKindLabelKey(kind));
   // Web-Links in neuem Tab; App-Links (discord://, ts3server://, mumble://) öffnet das Betriebssystem.
   const external = url.trim().toLowerCase().startsWith("https:");
 
@@ -31,6 +33,7 @@ export function VoiceChannelLink({
       className={`button-link ${className}`}
       href={url.trim()}
       aria-label={t("voice.join.aria", { app })}
+      title={url.trim()}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : { rel: "noreferrer" })}
     >
       <span aria-hidden="true">🎧</span>
