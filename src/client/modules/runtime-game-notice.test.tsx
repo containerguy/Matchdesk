@@ -181,4 +181,28 @@ describe("ModuleGameNotices", () => {
     expect(consoleError).toHaveBeenCalled();
     await rendered.cleanup();
   });
+  it("verschachtelte host.GameNotices in einem GameNotice rendern nichts (keine Endlosschleife)", async () => {
+    const a = clientModuleUrl(
+      `export default (host) => ({
+        GameNotice: () => host.React.createElement("span", { className: "game-notice-demo" }, "a",
+          host.GameNotices ? host.React.createElement(host.GameNotices, { gameTitle: "Valheim" }) : null)
+      });`,
+      "nested-a"
+    );
+    const b = clientModuleUrl(
+      `export default (host) => ({
+        GameNotice: () => host.React.createElement("span", { className: "game-notice-demo" }, "b",
+          host.GameNotices ? host.React.createElement(host.GameNotices, { gameTitle: "Valheim" }) : null)
+      });`,
+      "nested-b"
+    );
+    const modules = [moduleInfo({ id: "a", clientUrl: a }), moduleInfo({ id: "b", clientUrl: b })];
+    const rendered = await render(withRuntime(modules, <ModuleGameNotices gameTitle="Valheim" mainEventId={null} gameEventId={null} />));
+    await act(async () => {
+      await flush();
+    });
+    const notices = Array.from(rendered.container.querySelectorAll(".game-notice-demo")).map((el) => el.textContent);
+    expect(notices).toEqual(["a", "b"]);
+    await rendered.cleanup();
+  });
 });

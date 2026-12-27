@@ -252,6 +252,8 @@ export function ModuleEventNotices({
 type ModuleRuntimeValue = { modules: RuntimeModuleInfo[]; user: User | null; locale: string };
 
 const ModuleRuntimeContext = createContext<ModuleRuntimeValue>({ modules: [], user: null, locale: "de" });
+/** Gesetzt innerhalb eines GameNotice-Slots: verschachtelte host.GameNotices rendern nichts (keine Endlosschleife). */
+const InsideGameNoticeContext = createContext(false);
 
 /**
  * Aktive Module und angemeldeter Benutzer für Slots, die tief im Baum stecken (Runden, eingebettete
@@ -282,7 +284,8 @@ export function ModuleGameNotices({
   excludeModuleId?: string;
 }) {
   const { modules, user, locale } = useContext(ModuleRuntimeContext);
-  if (!user || !gameTitle.trim()) return null;
+  const nested = useContext(InsideGameNoticeContext);
+  if (nested || !user || !gameTitle.trim()) return null;
   return (
     <>
       {modules
@@ -297,14 +300,16 @@ export function ModuleGameNotices({
             render={(GameNotice) => {
               const Component = GameNotice as unknown as React.ComponentType<ModuleGameNoticeProps>;
               return (
-                <Component
-                  user={user}
-                  gameTitle={gameTitle}
-                  mainEventId={mainEventId}
-                  gameEventId={gameEventId}
-                  joinedCount={joinedCount}
-                  permissions={info.permissions}
-                />
+                <InsideGameNoticeContext.Provider value>
+                  <Component
+                    user={user}
+                    gameTitle={gameTitle}
+                    mainEventId={mainEventId}
+                    gameEventId={gameEventId}
+                    joinedCount={joinedCount}
+                    permissions={info.permissions}
+                  />
+                </InsideGameNoticeContext.Provider>
               );
             }}
           />
