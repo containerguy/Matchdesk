@@ -19,6 +19,26 @@ each entry from the Conventional Commits on `main` in its release PR
   that use `ctx.rawBody` must check that it exists, since cores up to and
   including v0.21.0 do not have it.
 
+## [0.25.0](https://github.com/containerguy/Matchdesk/compare/v0.24.0...v0.25.0) (2026-12-27)
+
+
+### Features
+
+* **account:** Konto selbst löschen und eigene Daten herunterladen ([#97](https://github.com/containerguy/Matchdesk/issues/97)) ([8496033](https://github.com/containerguy/Matchdesk/commit/8496033f954a8db6e2327f6501a30ae4305eaf86))
+* **events:** Sprachkanal-Link je Runde (Discord, TeamSpeak, Mumble) ([#93](https://github.com/containerguy/Matchdesk/issues/93)) ([ce7b161](https://github.com/containerguy/Matchdesk/commit/ce7b161e5747500308e8e66454f5fd81d572b830))
+* **events:** Teams fair auslosen mit Spielstärke und Wunschpartnern ([#94](https://github.com/containerguy/Matchdesk/issues/94)) ([1459f1b](https://github.com/containerguy/Matchdesk/commit/1459f1be9484efc70fcc7307d17b33bd893ce2c4))
+* **login:** nach dem Einloggen zurück zur vorherigen Seite ([#96](https://github.com/containerguy/Matchdesk/issues/96)) ([ed99a7a](https://github.com/containerguy/Matchdesk/commit/ed99a7a0c2e3b746c99c668872b97bc943ba986c))
+* **modules:** Kiosk-Tafeln für Module ([#98](https://github.com/containerguy/Matchdesk/issues/98)) ([8c7fd9b](https://github.com/containerguy/Matchdesk/commit/8c7fd9b758dd3a86d04685d1f9d4cb8fb75bb70d))
+* **modules:** Modul-Slot GameNotice je Runde und host.GameNotices ([#95](https://github.com/containerguy/Matchdesk/issues/95)) ([86ca8b4](https://github.com/containerguy/Matchdesk/commit/86ca8b4d360ff1101d0ad0988ca7220e22b06f90))
+* **modules:** optionales profile.permission im Modul-Manifest (HCI-316) ([#81](https://github.com/containerguy/Matchdesk/issues/81)) ([204d50a](https://github.com/containerguy/Matchdesk/commit/204d50aabc9ee05887161aea7d6486651d5fa309))
+* **ui:** Profil-Kanalzeilen mit Einrichten-Aktion (HCI-115, P7) ([#79](https://github.com/containerguy/Matchdesk/issues/79)) ([db2bc10](https://github.com/containerguy/Matchdesk/commit/db2bc10dcae7fad59e961ea7c28e0dcf9053aaf8))
+
+
+### Bug Fixes
+
+* **ui:** Auswahlkästchen mit 44-px-Trefferfläche (HCI-312) ([#82](https://github.com/containerguy/Matchdesk/issues/82)) ([d1f3b87](https://github.com/containerguy/Matchdesk/commit/d1f3b872fc1e81ba48ed8f4425822b76e19f6b29))
+* **ui:** Profil mobil, kurzer Inhalt rutscht nicht mehr unter eine Lücke (HCI-315) ([#80](https://github.com/containerguy/Matchdesk/issues/80)) ([ff913b6](https://github.com/containerguy/Matchdesk/commit/ff913b6976a070115ddf81611cb3562260eaf7a8))
+
 ## [0.24.0](https://github.com/containerguy/Matchdesk/compare/v0.23.0...v0.24.0) (2026-12-24)
 
 
