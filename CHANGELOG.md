@@ -19,6 +19,48 @@ each entry from the Conventional Commits on `main` in its release PR
   that use `ctx.rawBody` must check that it exists, since cores up to and
   including v0.21.0 do not have it.
 
+## [0.24.0](https://github.com/containerguy/Matchdesk/compare/v0.23.0...v0.24.0) (2026-12-24)
+
+
+### Features
+
+* **gameservers:** Minecraft Bedrock über AMP ([#90](https://github.com/containerguy/Matchdesk/issues/90)) ([2ba9c9b](https://github.com/containerguy/Matchdesk/commit/2ba9c9beb0654a9bcd6319ec96d41a4cba1451e7))
+* **modules:** Hauptmenüpunkt „Spiele“ für Spiele-Module ([63c682c](https://github.com/containerguy/Matchdesk/commit/63c682c47e99c2c60f134e696e1a69f50218abd5))
+* **modules:** Modul-Slot EventNotice je Event-Karte (HCI-275, [#75](https://github.com/containerguy/Matchdesk/issues/75)) ([42c171f](https://github.com/containerguy/Matchdesk/commit/42c171f64953b86e3fd2d50d4c9c05c8ede077e8))
+
+
+### Bug Fixes
+
+* **deps:** semver unter node-abi auf gepatchte Version (GHSA-rfgr-cjwv-66j6) ([#91](https://github.com/containerguy/Matchdesk/issues/91)) ([a62a3c2](https://github.com/containerguy/Matchdesk/commit/a62a3c2780a211dd79971713ed40ec05eb10c84b))
+
+## [0.23.0](https://github.com/containerguy/Matchdesk/compare/v0.22.0...v0.23.0) (2026-11-15)
+
+
+### Features
+
+* **ui:** Baustein Reiterleiste .tab-strip (HCI-274) ([ee47d29](https://github.com/containerguy/Matchdesk/commit/ee47d29fab92f352a46ebbc097df648001a2082b))
+
+
+### Bug Fixes
+
+* **deps:** aws-sdk/xml-builder auf 3.972.43 heben (Dependabot [#70](https://github.com/containerguy/Matchdesk/issues/70)) ([bffa198](https://github.com/containerguy/Matchdesk/commit/bffa198573d6492194f6a6268a9d23c228097ec2))
+
+## [0.22.0](https://github.com/containerguy/Matchdesk/compare/v0.21.0...v0.22.0) (2026-11-14)
+
+
+### Features
+
+* **events:** Runden-Board mit Beitreten und Archivieren als Zeilenaktion ([5426b98](https://github.com/containerguy/Matchdesk/commit/5426b98526e90233fe4691f2b0ed4b56ef7736f7))
+* **events:** Rundenformular-Feld heißt jetzt „Gehört zu“ (HCI-125) ([e17947a](https://github.com/containerguy/Matchdesk/commit/e17947aaa262a3cf83905f0bcb908212c7166019))
+* P4 Neue Runde anlegen: Handy und Desktop gleich (HCI-111) ([e54438e](https://github.com/containerguy/Matchdesk/commit/e54438e290f8f86809d359feea232e74630e096b))
+* **ui:** Anmeldung und Rundnachricht ohne Aufklappen erreichbar (HCI-124) ([58bc2f5](https://github.com/containerguy/Matchdesk/commit/58bc2f5d9dec99ed34b4fd3884c1e9ff550c74a5))
+* **ui:** Sammelseite „Mitmachen“ für alle Modulseiten, Hauptmenü von 11 auf 4 Punkte (HCI-113) ([db3aa62](https://github.com/containerguy/Matchdesk/commit/db3aa62cbd906a1913d90257ad9915d6e8158056))
+
+
+### Bug Fixes
+
+* **styles:** [@media](https://github.com/media)-Block schließen, .module-secret* wieder global ([c8dc426](https://github.com/containerguy/Matchdesk/commit/c8dc426cda9ca1af0836d2f36dd94ed0ffc1905f))
+
 ## v0.21.0 — Module credentials in the admin, consistent UI, tool updates (2026-11-05)
 
 ### Upgrade note

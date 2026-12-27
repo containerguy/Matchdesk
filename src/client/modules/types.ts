@@ -1,5 +1,7 @@
 import type React from "react";
-import type { User } from "../types/core";
+import type { MainEventParticipation, User } from "../types/core";
+
+export type ModuleMenuSection = "mitmachen" | "games";
 
 /** Was GET /api/modules je aktivem Modul liefert. */
 export type RuntimeModuleInfo = {
@@ -12,8 +14,18 @@ export type RuntimeModuleInfo = {
   profile?: { label: string; order: number } | null;
   /** Zeigt `Notice` oben auf der Startseite. */
   startNotice?: boolean;
+  /** Zeigt `EventNotice` in jeder Event-Karte unter „Events". */
+  eventNotice?: boolean;
   permissions: string[];
-  menu: Array<{ path: string; label: string; icon: string | null; order: number }>;
+  menu: Array<{
+    path: string;
+    label: string;
+    icon: string | null;
+    order: number;
+    /** Sammelseite: `mitmachen` (Standard) oder `games` (Hauptmenüpunkt „Spiele“). Ältere Kerne lassen das Feld weg. */
+    section?: ModuleMenuSection;
+    description?: string | null;
+  }>;
   i18n: { de: Record<string, string>; en: Record<string, string> };
 };
 
@@ -40,7 +52,7 @@ export type ModuleClientHost = {
 export type ModulePageProps = {
   /** Menüpfad aus dem Manifest ("" = Startseite). */
   path: string;
-  /** Rest des Hashes hinter #mitmachen/<id>/<path>/ */
+  /** Rest des Hashes hinter #mitmachen/<id>/<path>/ bzw. #games/<id>/<path>/ */
   subPath: string;
   user: User;
   permissions: string[];
@@ -56,6 +68,13 @@ export type ModuleProfileProps = { user: User };
 
 export type ModuleNoticeProps = { user: User };
 
+export type ModuleEventNoticeProps = {
+  user: User;
+  mainEventId: string;
+  myParticipation: MainEventParticipation | null;
+  permissions: string[];
+};
+
 export type ModuleClientDefinition = {
   Page?: React.ComponentType<ModulePageProps>;
   Admin?: React.ComponentType<ModuleAdminProps>;
@@ -63,6 +82,8 @@ export type ModuleClientDefinition = {
   Profile?: React.ComponentType<ModuleProfileProps>;
   /** Hinweis auf der Startseite (Manifest `startNotice`); rendert `null`, wenn nichts zu sagen ist. */
   Notice?: React.ComponentType<ModuleNoticeProps>;
+  /** Hinweiszeile in einer Event-Karte (Manifest `eventNotice`); rendert `null`, wenn nichts zu sagen ist. */
+  EventNotice?: React.ComponentType<ModuleEventNoticeProps>;
 };
 
 export type ModuleClientFactory = (host: ModuleClientHost) => ModuleClientDefinition;

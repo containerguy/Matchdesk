@@ -109,6 +109,14 @@ describe("binding suggestions", () => {
     );
   });
 
+  it("tells Minecraft Bedrock from Java by name or the default Bedrock port", () => {
+    const mc = { module: "Minecraft", moduleDisplayName: "", friendlyName: "Minecraft" };
+    expect(suggestScheme({ ...mc, gamePort: 25565 })).toBe("minecraft");
+    expect(suggestScheme({ ...mc, gamePort: 19132 })).toBe("bedrock");
+    expect(suggestScheme({ ...mc, friendlyName: "Bedrock", gamePort: 19200 })).toBe("bedrock");
+    expect(suggestScheme(mc)).toBe("minecraft");
+  });
+
   it("falls back to copy scheme for unknown games", () => {
     expect(suggestScheme({ module: "GenericModule", moduleDisplayName: "Soldat", friendlyName: "Soldat" })).toBe("copy");
     expect(

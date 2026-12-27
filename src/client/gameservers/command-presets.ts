@@ -7,6 +7,8 @@
  * am 2026-10-16: CS2/CS 1.6/Factorio über RCON (antworten), Minecraft über das native Modul,
  * CoD4 über Quake-RCON (Instanz umgestellt, STDIN erreicht den Wine-Server nicht), Soldat über
  * STDIN ohne sichtbare Rückmeldung, UT2004 nimmt auf der Konsole nichts an → WebAdmin.
+ * Minecraft Bedrock läuft in AMP im selben Modul wie Java (Konsole über STDIN des Bedrock Dedicated
+ * Server); erkannt wird es am Verbinden-Schema `bedrock` der Bindung, nicht am Spielnamen.
  */
 
 type Text = { de: string; en: string };
@@ -293,6 +295,50 @@ const minecraft: GameCommandSet = {
   ]
 };
 
+/**
+ * Bedrock Dedicated Server: andere Befehle als Java, `allowlist` statt `whitelist`, kein `save-all`
+ * (Speichern nur über `save hold`/`save resume` für Backups), `gamerule` mit camelCase-Namen.
+ */
+const bedrock: GameCommandSet = {
+  key: "bedrock",
+  name: "Minecraft Bedrock",
+  console: "untested",
+  groups: [
+    { label: t("Info"), presets: [p(t("Wer ist online?", "Who is online?"), "list")] },
+    {
+      label: t("Welt", "World"),
+      presets: [
+        p(t("Tag", "Day"), "time set day"),
+        p(t("Nacht", "Night"), "time set night"),
+        p(t("Wetter klar", "Clear weather"), "weather clear"),
+        p(t("Schwierigkeit friedlich", "Difficulty peaceful"), "difficulty peaceful"),
+        p(t("Schwierigkeit normal", "Difficulty normal"), "difficulty normal"),
+        p(t("Schwierigkeit schwer", "Difficulty hard"), "difficulty hard"),
+        p(t("Inventar nach Tod behalten", "Keep inventory on death"), "gamerule keepInventory true"),
+        p(t("Tageszeit anhalten", "Freeze time of day"), "gamerule doDaylightCycle false")
+      ]
+    },
+    {
+      label: t("Spieler", "Players"),
+      presets: [
+        p(t("Kreativmodus für Spieler", "Creative mode for player"), "gamemode creative <name>"),
+        p(t("Überlebensmodus für Spieler", "Survival mode for player"), "gamemode survival <name>"),
+        p(t("Spieler zu Spieler teleportieren", "Teleport player to player"), "tp <name> <ziel>"),
+        p(t("Admin-Rechte geben", "Give operator"), "op <name>"),
+        p(t("Admin-Rechte entziehen", "Remove operator"), "deop <name>"),
+        p(
+          t("Auf die Allowlist", "Add to allowlist"),
+          "allowlist add <name>",
+          t("Gamertag des Xbox-Kontos.", "Xbox gamertag.")
+        ),
+        p(t("Von der Allowlist", "Remove from allowlist"), "allowlist remove <name>"),
+        p(t("Spieler kicken", "Kick player"), "kick <name>")
+      ]
+    },
+    { label: t("Chat"), presets: [p(t("Nachricht an alle", "Message to all"), "say <text>")] }
+  ]
+};
+
 const factorio: GameCommandSet = {
   key: "factorio",
   name: "Factorio",
@@ -400,8 +446,15 @@ const SETS: { match: RegExp; set: GameCommandSet }[] = [
   { match: /unreal tournament.?2004|\but.?2004\b|\but2k4\b/, set: ut2004 }
 ];
 
-/** Vorlagen zum Spiel laut AMP (ModuleDisplayName/Modul); null, wenn das Spiel unbekannt ist. */
-export function commandSetForGame(game: string | null | undefined): GameCommandSet | null {
+/**
+ * Vorlagen zum Spiel laut AMP (ModuleDisplayName/Modul); null, wenn das Spiel unbekannt ist.
+ * Das Verbinden-Schema der Bindung hat Vorrang: AMP meldet Bedrock wie Java nur als "Minecraft".
+ */
+export function commandSetForGame(
+  game: string | null | undefined,
+  connectScheme?: string | null
+): GameCommandSet | null {
+  if (connectScheme === "bedrock" || (game && /bedrock/i.test(game))) return bedrock;
   if (!game) return null;
   const normalized = game.toLowerCase();
   return SETS.find((entry) => entry.match.test(normalized))?.set ?? null;

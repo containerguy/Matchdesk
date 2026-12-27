@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import * as ReactDOM from "react-dom";
 import { requestJson } from "../api/request";
 import type { User } from "../types/core";
-import type { ModuleClientDefinition, ModuleClientFactory, ModuleClientHost, RuntimeModuleInfo } from "./types";
+import type { ModuleClientDefinition, ModuleClientFactory, ModuleClientHost, ModuleMenuSection, RuntimeModuleInfo } from "./types";
 
 export const CLIENT_MODULE_API = 1;
 
@@ -99,7 +99,10 @@ export function loadClientModule(info: RuntimeModuleInfo, locale: string): Promi
   return promise;
 }
 
-class ModuleErrorBoundary extends React.Component<{ moduleId: string; children: React.ReactNode }, { error: Error | null }> {
+class ModuleErrorBoundary extends React.Component<
+  { moduleId: string; quiet?: boolean; children: React.ReactNode },
+  { error: Error | null }
+> {
   state = { error: null as Error | null };
 
   static getDerivedStateFromError(error: Error) {
@@ -112,6 +115,9 @@ class ModuleErrorBoundary extends React.Component<{ moduleId: string; children: 
 
   render() {
     if (this.state.error) {
+      // Hinweis-Slots (Notice, EventNotice) brauchen keinen roten Block: eine Karte, die wegen
+      // eines abgestürzten Hinweises verschwindet, wäre schlimmer als der fehlende Hinweis.
+      if (this.props.quiet) return null;
       return (
         <section className="notice" role="alert">
           <strong>Modul „{this.props.moduleId}“ ist abgestürzt.</strong>
@@ -162,7 +168,11 @@ export function ModuleSlot({
   if (!state.definition) return quiet ? null : <p className="muted">…</p>;
   const Component = pick(state.definition);
   if (!Component) return <>{fallback ?? null}</>;
-  return <ModuleErrorBoundary moduleId={info.id}>{render(Component)}</ModuleErrorBoundary>;
+  return (
+    <ModuleErrorBoundary moduleId={info.id} quiet={quiet}>
+      {render(Component)}
+    </ModuleErrorBoundary>
+  );
 }
 
 /** Hinweise aktiver Module oben auf der Startseite (Manifest `startNotice`). */
@@ -188,6 +198,43 @@ export function ModuleNotices({ modules, locale, user }: { modules: RuntimeModul
   );
 }
 
+/** Hinweiszeilen aktiver Module in einer Event-Karte unter „Events" (Manifest `eventNotice`). */
+export function ModuleEventNotices({
+  modules,
+  locale,
+  user,
+  mainEventId,
+  myParticipation,
+}: {
+  modules: RuntimeModuleInfo[];
+  locale: string;
+  user: User;
+  mainEventId: string;
+  myParticipation: import("../types/core").MainEventParticipation | null;
+}) {
+  return (
+    <>
+      {modules
+        .filter((info) => info.eventNotice && info.clientUrl)
+        .map((info) => (
+          <ModuleSlot
+            key={info.id}
+            info={info}
+            locale={locale}
+            quiet
+            pick={(definition) => definition.EventNotice as React.ComponentType<never> | undefined}
+            render={(EventNotice) => {
+              const Component = EventNotice as unknown as React.ComponentType<import("./types").ModuleEventNoticeProps>;
+              return (
+                <Component user={user} mainEventId={mainEventId} myParticipation={myParticipation} permissions={info.permissions} />
+              );
+            }}
+          />
+        ))}
+    </>
+  );
+}
+
 /** Profilbereich eines Moduls (`#login/m-<id>`). */
 export function ModuleProfileSection({ info, locale, user }: { info: RuntimeModuleInfo; locale: string; user: User }) {
   return (
@@ -204,7 +251,7 @@ export function ModuleProfileSection({ info, locale, user }: { info: RuntimeModu
   );
 }
 
-/** Ein Menüeintrag eines aktiven Moduls, wie er auf der Sammelseite „Mitmachen" erscheint. */
+/** Ein Menüeintrag eines aktiven Moduls, wie er auf einer Sammelseite („Mitmachen“, „Spiele“) erscheint. */
 export type ModuleMenuEntry = {
   info: RuntimeModuleInfo;
   entry: RuntimeModuleInfo["menu"][number];
@@ -212,11 +259,16 @@ export type ModuleMenuEntry = {
   slug: string;
 };
 
-/** Alle Menüeinträge aktiver Module, sortiert nach ihrer `order` für die Sammelseite „Mitmachen". */
-export function moduleMenuEntries(infos: RuntimeModuleInfo[]): ModuleMenuEntry[] {
+/**
+ * Alle Menüeinträge aktiver Module einer Sammelseite, sortiert nach ihrer `order`.
+ * `mitmachen` (Standard) für `#mitmachen/<slug>`, `games` für den Hauptmenüpunkt „Spiele“ (`#games/<slug>`).
+ */
+export function moduleMenuEntries(infos: RuntimeModuleInfo[], section: ModuleMenuSection = "mitmachen"): ModuleMenuEntry[] {
   return infos
     .flatMap((info) =>
-      info.menu.map((entry) => ({ info, entry, slug: entry.path ? `${info.id}/${entry.path}` : info.id })),
+      info.menu
+        .filter((entry) => (entry.section ?? "mitmachen") === section)
+        .map((entry) => ({ info, entry, slug: entry.path ? `${info.id}/${entry.path}` : info.id })),
     )
     .sort((a, b) => a.entry.order - b.entry.order || a.slug.localeCompare(b.slug));
 }
@@ -229,8 +281,9 @@ export function moduleMenuEntries(infos: RuntimeModuleInfo[]): ModuleMenuEntry[]
 export function resolveModuleMenuEntry(
   infos: RuntimeModuleInfo[],
   subPath: string,
+  section: ModuleMenuSection = "mitmachen",
 ): { match: ModuleMenuEntry; innerSubPath: string } | undefined {
-  const match = moduleMenuEntries(infos)
+  const match = moduleMenuEntries(infos, section)
     .filter((candidate) => subPath === candidate.slug || subPath.startsWith(`${candidate.slug}/`))
     .sort((a, b) => b.slug.length - a.slug.length)[0];
   if (!match) return undefined;
@@ -244,15 +297,18 @@ export function ModuleMenuEntryPage({
   locale,
   user,
   subPath,
+  bare = false,
 }: {
   info: RuntimeModuleInfo;
   entry: RuntimeModuleInfo["menu"][number];
   locale: string;
   user: User;
   subPath: string;
+  /** Ohne Karte (Spieleseiten): das Modul gestaltet die ganze Fläche selbst. */
+  bare?: boolean;
 }) {
   return (
-    <div className="page-card module-page">
+    <div className={bare ? "module-page module-page--bare" : "page-card module-page"}>
       <ModuleSlot
         info={info}
         locale={locale}
