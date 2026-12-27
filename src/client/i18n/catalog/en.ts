@@ -931,7 +931,7 @@ export const enMessages: { [K in keyof typeof deMessages]: string } = {
   "account.export.help": "A JSON file with your profile, sign-ups, devices, orders, votes and everything else linked to your account.",
   "account.export.done": "Your data has been downloaded.",
   "account.delete.title": "Delete account",
-  "account.delete.help": "We send a confirmation code to {email}. After you confirm, your account is locked and permanently deleted after 7 days. Until then you can sign in and cancel the deletion.",
+  "account.delete.help": "We send a confirmation code to {email}. After you confirm, your account is locked, you are removed from open rounds and the account is permanently deleted after 7 days. Until then you can sign in and cancel the deletion.",
   "account.delete.whatHappens": "This deletes your profile, devices, sign-ups for rounds and events, notifications and module data (e.g. pizza orders, votes, game accounts). Rounds and events you created stay, without your name.",
   "account.delete.requestCode": "Request deletion code",
   "account.delete.codeSent": "We sent you a code. It is valid for 10 minutes.",

@@ -269,4 +269,54 @@ describe("account self-service: export and deletion", () => {
     expect(query("SELECT id FROM testmod_orders WHERE user_id = ?", userId)).toEqual([]);
     expect(query("SELECT id FROM audit_logs WHERE metadata LIKE '%spieler@example.test%'")).toEqual([]);
   });
+
+  it("blocks locked accounts also with mixed-case or doubled-slash paths", async () => {
+    const admin = request.agent(started!.app);
+    await login(admin, "hauptadmin");
+    await createUser(admin, "spieler");
+    const player = request.agent(started!.app);
+    await login(player, "spieler");
+    await scheduleDeletion(player);
+    expect((await player.get("/API/events")).status).toBe(423);
+    expect((await player.get("/Api/main-events")).status).toBe(423);
+    expect((await player.get("//api/events")).status).not.toBe(200);
+  });
+
+  it("burns the deletion code after five wrong attempts", async () => {
+    const admin = request.agent(started!.app);
+    await login(admin, "hauptadmin");
+    await createUser(admin, "spieler");
+    const player = request.agent(started!.app);
+    await login(player, "spieler");
+    await player.post("/api/auth/account/delete/request").set(CSRF_HEADER, await csrf(player)).send({}).expect(202);
+    // IP auf die Allowlist: das IP-Rate-Limit greift dann nicht, die Sperre am Code trotzdem.
+    const context = createDb();
+    context.sqlite
+      .prepare("INSERT INTO rate_limit_allowlist (id, ip_or_cidr, note, created_at, updated_at) VALUES ('a', '127.0.0.1', 't', 'x', 'x')")
+      .run();
+    context.sqlite.close();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await player.post("/api/auth/account/delete/confirm").set(CSRF_HEADER, await csrf(player)).send({ code: "000000" });
+    }
+    const late = await player.post("/api/auth/account/delete/confirm").set(CSRF_HEADER, await csrf(player)).send({ code: "123456" });
+    expect(late.status).not.toBe(200);
+    expect((await player.get("/api/auth/me")).body.user.deletionScheduledAt).toBeNull();
+  });
+
+  it("keeps other people's names in the audit log and drops renamed names of the deleted user", async () => {
+    const admin = request.agent(started!.app);
+    await login(admin, "hauptadmin");
+    const userId = await createUser(admin, "max");
+    await createUser(admin, "maxpower");
+    await admin
+      .patch(`/api/admin/users/${userId}`)
+      .set(CSRF_HEADER, await csrf(admin))
+      .send({ username: "maxi", displayName: "Max Alt" })
+      .expect(200);
+    await admin.delete(`/api/admin/users/${userId}`).set(CSRF_HEADER, await csrf(admin)).expect(204);
+    const all = query<{ summary: string; metadata: string | null }>("SELECT summary, metadata FROM audit_logs");
+    const text = JSON.stringify(all);
+    expect(text).toContain("maxpower");
+    expect(text).not.toMatch(/\bmax\b|\bmaxi\b|Max Alt|max@example/);
+  });
 });

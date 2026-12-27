@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS account_deletion_challenges (
   code_hash TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   consumed_at TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS account_deletion_challenges_user_idx ON account_deletion_challenges (user_id, created_at);

@@ -150,6 +150,7 @@ export const accountDeletionChallenges = sqliteTable(
     codeHash: text("code_hash").notNull(),
     expiresAt: text("expires_at").notNull(),
     consumedAt: text("consumed_at"),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
     createdAt: text("created_at").notNull()
   },
   (table) => [index("account_deletion_challenges_user_idx").on(table.userId, table.createdAt)]

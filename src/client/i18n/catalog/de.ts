@@ -930,7 +930,7 @@ export const deMessages = {
   "account.export.help": "Eine JSON-Datei mit Profil, Anmeldungen, Geräten, Bestellungen, Abstimmungen und allem anderen zu deinem Konto.",
   "account.export.done": "Deine Daten wurden heruntergeladen.",
   "account.delete.title": "Konto löschen",
-  "account.delete.help": "Wir schicken dir einen Bestätigungscode an {email}. Nach der Bestätigung ist dein Konto gesperrt und wird nach 7 Tagen endgültig gelöscht. Bis dahin kannst du dich anmelden und die Löschung abbrechen.",
+  "account.delete.help": "Wir schicken dir einen Bestätigungscode an {email}. Nach der Bestätigung ist dein Konto gesperrt, du wirst aus offenen Runden ausgetragen und das Konto wird nach 7 Tagen endgültig gelöscht. Bis dahin kannst du dich anmelden und die Löschung abbrechen.",
   "account.delete.whatHappens": "Gelöscht werden dein Profil, deine Geräte, Anmeldungen zu Runden und Events, Benachrichtigungen und die Daten der Module (z. B. Pizzabestellungen, Stimmen, Spielkonten). Runden und Events, die du angelegt hast, bleiben ohne deinen Namen erhalten.",
   "account.delete.requestCode": "Code zum Löschen anfordern",
   "account.delete.codeSent": "Wir haben dir einen Code geschickt. Er ist 10 Minuten gültig.",

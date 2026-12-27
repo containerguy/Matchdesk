@@ -19,7 +19,9 @@ const ALLOWED_WHILE_PENDING = new Set([
  */
 export function pendingDeletionGuard(context: DatabaseContext) {
   return (request: Request, response: Response, next: NextFunction) => {
-    if (!request.path.startsWith("/api/")) {
+    // Express vergleicht Pfade ohne Rücksicht auf Groß-/Kleinschreibung (/API/events trifft auch).
+    const lowerPath = request.path.toLowerCase().replace(/\/{2,}/g, "/");
+    if (!lowerPath.startsWith("/api/")) {
       next();
       return;
     }
@@ -29,7 +31,7 @@ export function pendingDeletionGuard(context: DatabaseContext) {
       next();
       return;
     }
-    const path = request.path.slice("/api".length).replace(/\/+$/, "");
+    const path = lowerPath.slice("/api".length).replace(/\/+$/, "");
     if (auth.kind === "session" && ALLOWED_WHILE_PENDING.has(path)) {
       next();
       return;

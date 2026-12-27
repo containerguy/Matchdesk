@@ -23,7 +23,18 @@ type UserRow = typeof users.$inferSelect;
 export const DELETED_USER_LABEL = "Gelöschter Benutzer";
 
 /** Spalten, die nie in einen Export gehören (Geheimnisse oder Prüfwerte). */
-const SECRET_COLUMN = /(hash|token|secret|password|passwd|_enc$|^code$|_code$|^key$|_key$|signals)/i;
+const SECRET_COLUMN = /(hash|token|secret|password|passwd|_enc$|^code$|_code$|signals|^auth$|p256dh|^endpoint$)/i;
+
+/** Tabellen ohne persönliche Daten des Benutzers (nur Einstellungen oder Betriebszustand). */
+const EXPORT_SKIPPED_TABLES = new Set(["app_settings", "storage_backup_status", "storage_restore_recoveries"]);
+
+/**
+ * Nur diese Spalten exportieren: Freitext im Audit-Log nennt oft andere Personen (z. B. „X hat Y
+ * eingeladen“), darum nur, was man getan hat und wann.
+ */
+const EXPORT_COLUMNS: Record<string, string[]> = {
+  audit_logs: ["action", "entity_type", "created_at"]
+};
 
 /** Spalten, die ohne Fremdschlüssel trotzdem einen Benutzer bezeichnen. */
 const USER_COLUMN_NAME = /(^|_)user_id$/;
@@ -95,9 +106,11 @@ export function findUserReferences(context: DatabaseContext): UserReference[] {
 }
 
 /** Kennungen anderer Benutzer schwärzen, Geheimnisse weglassen. */
-function sanitizeRow(row: Record<string, unknown>, userColumns: Set<string>, userId: string) {
+function sanitizeRow(table: string, row: Record<string, unknown>, userColumns: Set<string>, userId: string) {
   const out: Record<string, unknown> = {};
+  const only = EXPORT_COLUMNS[table];
   for (const [key, value] of Object.entries(row)) {
+    if (only && !only.includes(key)) continue;
     if (SECRET_COLUMN.test(key)) continue;
     if (userColumns.has(key) && value !== null && value !== userId) {
       out[key] = "andere-person";
@@ -145,12 +158,13 @@ export function buildAccountExport(context: DatabaseContext, user: UserRow): Acc
   }
 
   for (const [table, columns] of userColumnsByTable) {
+    if (EXPORT_SKIPPED_TABLES.has(table)) continue;
     const conditions = Array.from(columns).map((column) => `${quote(column)} = ?`).join(" OR ");
     const rows = context.sqlite
       .prepare(`SELECT * FROM ${quote(table)} WHERE ${conditions}`)
       .all(...Array.from(columns).map(() => user.id)) as Array<Record<string, unknown>>;
     if (rows.length === 0) continue;
-    tables[table] = rows.map((row) => sanitizeRow(row, columns, user.id));
+    tables[table] = rows.map((row) => sanitizeRow(table, row, columns, user.id));
     // Unterzeilen nur von Zeilen, die dem Benutzer gehören (CASCADE-Spalte), nicht von Zeilen, in
     // denen er nur erwähnt ist (z. B. als Helfer oder Ersteller einer fremden Sache).
     const owners = ownerColumns.get(table);
@@ -161,7 +175,9 @@ export function buildAccountExport(context: DatabaseContext, user: UserRow): Acc
   // Unterzeilen ohne eigene Benutzerspalte (z. B. pizza_order_lines → pizza_orders). Tabellen mit
   // eigener Benutzerspalte werden nicht über den Elternteil eingesammelt: deren Zeilen gehören
   // dem jeweils eingetragenen Benutzer, nicht dem Besitzer des Elternteils.
-  const allTables = listTables(context).filter((table) => table !== "users" && !userColumnsByTable.has(table));
+  const allTables = listTables(context).filter(
+    (table) => table !== "users" && !userColumnsByTable.has(table) && !EXPORT_SKIPPED_TABLES.has(table)
+  );
   const childLinks = allTables.flatMap((child) =>
     foreignKeysOf(context, child)
       .filter((fk) => fk.table !== "users")
@@ -190,7 +206,7 @@ export function buildAccountExport(context: DatabaseContext, user: UserRow): Acc
       }
       if (rows.length === 0) continue;
       const existing = tables[link.child] ?? [];
-      tables[link.child] = existing.concat(rows.map((row) => sanitizeRow(row, new Set(), user.id)));
+      tables[link.child] = existing.concat(rows.map((row) => sanitizeRow(link.child, row, new Set(), user.id)));
       next.set(link.child, (next.get(link.child) ?? []).concat(rows));
     }
     frontier = next;
@@ -238,47 +254,90 @@ function replaceWord(text: string, word: string, replacement: string) {
   return text.replace(pattern, replacement);
 }
 
-/** Namen und Mailadresse des Benutzers aus allen Audit-Einträgen entfernen. */
+function collectStrings(metadata: string | null, keys: string[]) {
+  if (!metadata) return [];
+  try {
+    const parsed = JSON.parse(metadata) as Record<string, unknown>;
+    return keys.map((key) => parsed[key]).filter((value): value is string => typeof value === "string");
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Namen und Mailadressen des Benutzers aus dem Audit-Log entfernen.
+ *
+ * - Einträge über den Benutzer oder von ihm (actor/entity): auch frühere Namen und Adressen
+ *   ersetzen, Metadaten ganz verwerfen (dort stehen z. B. alte Anzeigenamen).
+ * - Alle übrigen Einträge: nur die Mailadressen (eindeutig). Namen dort nicht, weil ein kurzer
+ *   Name wie „Max“ sonst auch Einträge über „Max Power“ verfälschen würde.
+ */
 function anonymizeAuditLogs(context: DatabaseContext, user: UserRow) {
-  const needles = [user.email, user.username, user.displayName ?? ""]
-    .map((value) => value.trim())
-    .filter((value) => value.length >= 2);
-  if (needles.length === 0) return;
-  const likeConditions = needles.flatMap((needle) => [
-    sql`${auditLogs.summary} LIKE ${`%${needle}%`}`,
-    sql`${auditLogs.metadata} LIKE ${`%${needle}%`}`
-  ]);
-  const rows = context.db
-    .select({ id: auditLogs.id, summary: auditLogs.summary, metadata: auditLogs.metadata })
+  const tied = context.db
+    .select({
+      id: auditLogs.id,
+      summary: auditLogs.summary,
+      metadata: auditLogs.metadata,
+      actorUserId: auditLogs.actorUserId,
+      actorUsername: auditLogs.actorUsername
+    })
     .from(auditLogs)
-    .where(or(eq(auditLogs.actorUserId, user.id), eq(auditLogs.entityId, user.id), ...likeConditions))
+    .where(or(eq(auditLogs.actorUserId, user.id), eq(auditLogs.entityId, user.id)))
     .all();
-  for (const row of rows) {
+
+  const names = new Set<string>([user.username, user.displayName ?? ""]);
+  const emails = new Set<string>([user.email]);
+  for (const row of tied) {
+    if (row.actorUserId === user.id && row.actorUsername) names.add(row.actorUsername);
+    for (const value of collectStrings(row.metadata, ["username", "displayName", "previousUsername"])) names.add(value);
+    for (const value of collectStrings(row.metadata, ["email", "previousEmail", "newEmail"])) emails.add(value);
+  }
+  const cleanNames = Array.from(names).map((value) => value.trim()).filter((value) => value.length >= 2);
+  const cleanEmails = Array.from(emails).map((value) => value.trim()).filter((value) => value.includes("@"));
+  // Längere Werte zuerst, damit „Hans Müller“ vor „Hans“ ersetzt wird.
+  cleanNames.sort((a, b) => b.length - a.length);
+
+  for (const row of tied) {
     let summary = row.summary;
-    let metadata = row.metadata;
-    for (const needle of needles) {
+    for (const needle of [...cleanEmails, ...cleanNames]) {
       summary = replaceWord(summary, needle, DELETED_USER_LABEL);
-      if (metadata) metadata = replaceWord(metadata, needle, DELETED_USER_LABEL);
     }
-    if (summary !== row.summary || metadata !== row.metadata) {
-      context.db.update(auditLogs).set({ summary, metadata }).where(eq(auditLogs.id, row.id)).run();
+    context.db
+      .update(auditLogs)
+      .set({
+        summary,
+        metadata: null,
+        ...(row.actorUserId === user.id ? { actorUsername: DELETED_USER_LABEL } : {})
+      })
+      .where(eq(auditLogs.id, row.id))
+      .run();
+  }
+
+  for (const email of cleanEmails) {
+    const rows = context.db
+      .select({ id: auditLogs.id, summary: auditLogs.summary, metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(or(sql`instr(${auditLogs.summary}, ${email}) > 0`, sql`instr(${auditLogs.metadata}, ${email}) > 0`))
+      .all();
+    for (const row of rows) {
+      context.db
+        .update(auditLogs)
+        .set({
+          summary: row.summary.split(email).join(DELETED_USER_LABEL),
+          metadata: row.metadata ? row.metadata.split(email).join(DELETED_USER_LABEL) : null
+        })
+        .where(eq(auditLogs.id, row.id))
+        .run();
     }
   }
-  context.db
-    .update(auditLogs)
-    .set({ actorUsername: DELETED_USER_LABEL })
-    .where(eq(auditLogs.actorUserId, user.id))
-    .run();
 }
 
 /**
  * Entfernt alle persönlichen Daten eines Benutzers endgültig und lässt einen anonymen Platzhalter
- * stehen. Läuft in einer Transaktion. Module bekommen vorher `user.deleted` (synchron), damit sie
- * eigene Daten ohne Fremdschlüssel aufräumen können, solange die Verknüpfung noch besteht.
+ * stehen. Läuft in einer Transaktion. Danach bekommen Module `user.deleted`, um Daten ohne
+ * Fremdschlüssel aufzuräumen (Daten mit Fremdschlüssel auf users sind dann schon entfernt).
  */
 export function purgeUserData(context: DatabaseContext, user: UserRow, timestamp = new Date().toISOString()) {
-  emitCoreEvent("user.deleted", { userId: user.id });
-
   const references = findUserReferences(context).filter((reference) => reference.foreignKey);
   context.sqlite.transaction(() => {
     anonymizeAuditLogs(context, user);
@@ -321,4 +380,6 @@ export function purgeUserData(context: DatabaseContext, user: UserRow, timestamp
       .where(eq(users.id, user.id))
       .run();
   })();
+
+  emitCoreEvent("user.deleted", { userId: user.id });
 }

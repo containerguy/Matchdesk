@@ -3,13 +3,13 @@
  * endgültiges Entfernen durch `runDueAccountDeletions()`. In der Frist kann sich der Benutzer
  * anmelden und die Löschung abbrechen; alles andere sperrt `pendingDeletionGuard()`.
  */
-import { and, desc, eq, gt, isNotNull, isNull, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { tryWriteAuditLog } from "../../audit-log";
 import { generateOtp, hashOtp, verifyOtp } from "../../auth/otp";
 import type { DatabaseContext } from "../../db/client";
-import { accountDeletionChallenges, sessions, users } from "../../db/schema";
+import { accountDeletionChallenges, gameEvents, participations, sessions, users } from "../../db/schema";
 import { readEnv } from "../../env";
 import { sendAccountDeletionCode } from "../../mail/mailer";
 import { purgeUserData } from "../users/account-data";
@@ -17,6 +17,8 @@ import type { CurrentAuth, UserRow } from "./profile";
 
 export const ACCOUNT_DELETION_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const CODE_VALID_MS = 10 * 60 * 1000;
+/** Nach so vielen falschen Codes ist der Code verbraucht (unabhängig von der IP-Allowlist). */
+const MAX_CODE_ATTEMPTS = 5;
 
 export const accountDeletionConfirmSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/)
@@ -129,7 +131,18 @@ export function confirmAccountDeletion(
     .orderBy(desc(accountDeletionChallenges.createdAt))
     .get();
 
-  if (!challenge || !verifyOtp(code, challenge.codeHash)) {
+  if (!challenge) {
+    return { ok: false, status: 401, error: "code_abgelehnt" };
+  }
+  if (!verifyOtp(code, challenge.codeHash)) {
+    context.db
+      .update(accountDeletionChallenges)
+      .set({
+        failedAttempts: sql`${accountDeletionChallenges.failedAttempts} + 1`,
+        consumedAt: challenge.failedAttempts + 1 >= MAX_CODE_ATTEMPTS ? timestamp : null
+      })
+      .where(eq(accountDeletionChallenges.id, challenge.id))
+      .run();
     return { ok: false, status: 401, error: "code_abgelehnt" };
   }
   // Zwischen Anfordern und Bestätigen könnte der andere Admin gelöscht worden sein.
@@ -149,6 +162,19 @@ export function confirmAccountDeletion(
       .set({ deletionRequestedAt: timestamp, deletionScheduledAt: scheduledAt, updatedAt: timestamp })
       .where(eq(users.id, current.user.id))
       .run();
+    // Aus laufenden und offenen Runden austragen, damit der Platz sofort frei wird.
+    const activeRounds = context.db
+      .select({ id: gameEvents.id })
+      .from(gameEvents)
+      .where(inArray(gameEvents.status, ["open", "ready", "running"]))
+      .all()
+      .map((row) => row.id);
+    if (activeRounds.length > 0) {
+      context.db
+        .delete(participations)
+        .where(and(eq(participations.userId, current.user.id), inArray(participations.eventId, activeRounds)))
+        .run();
+    }
     // Konto sperren: alle anderen Geräte abmelden. Die aktuelle Sitzung bleibt, damit die Seite
     // den Hinweis mit „Löschung abbrechen“ zeigen kann.
     context.db
@@ -203,6 +229,11 @@ export function runDueAccountDeletions(context: DatabaseContext, now = new Date(
     .all();
   let removed = 0;
   for (const user of due) {
+    // In der Frist kann der andere Admin weggefallen sein: dann nicht ohne Admin zurücklassen.
+    if (isLastAdmin(context, user)) {
+      console.error("[Matchdesk] Account deletion postponed: account is the last admin", user.id);
+      continue;
+    }
     try {
       purgeUserData(context, user);
       removed += 1;
