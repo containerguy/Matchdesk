@@ -13,7 +13,7 @@ import {
   roundTeamWishes,
   users
 } from "../db/schema";
-import { normalizeGameTitle } from "../domain/gameservers/normalize-title";
+import { can } from "../domain/permissions";
 import { DEFAULT_SKILL, MAX_SKILL, MAX_TEAMS, MAX_WISHES, MIN_SKILL, drawTeams } from "../domain/teams";
 import { canManageEvent, type UserRole } from "../domain/users";
 import type { PushPayload } from "../push/push-service";
@@ -46,6 +46,26 @@ const moveSchema = z.object({
   teamIndex: z.number().int().min(0).max(MAX_TEAMS - 1)
 });
 
+/**
+ * Spielstärken gelten je Spiel über alle Events hinweg. Darum lesen und setzen sie nur Orgas der Runde,
+ * die ihr Recht global haben (`rounds.manage` oder `rounds.create`), nicht wer es nur für ein Event hat.
+ */
+function canRateSkills(context: DatabaseContext, viewer: Viewer, round: Round) {
+  return (
+    canManageEvent(context, viewer, round) &&
+    (can(context, viewer, "rounds.manage") || can(context, viewer, "rounds.create"))
+  );
+}
+
+/** Schlüssel für Spielstärken: Unicode-fest (NFKC, Kleinschreibung, nur Buchstaben und Ziffern). */
+export function skillGameKey(title: string) {
+  const key = title
+    .normalize("NFKC")
+    .toLocaleLowerCase("de")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+  return key || title.trim().toLocaleLowerCase("de");
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -74,7 +94,7 @@ function skillsFor(context: DatabaseContext, round: Round, userIds: string[]) {
   const rows = context.db
     .select({ userId: playerSkills.userId, skill: playerSkills.skill })
     .from(playerSkills)
-    .where(and(eq(playerSkills.gameTitleNorm, normalizeGameTitle(round.gameTitle)), inArray(playerSkills.userId, userIds)))
+    .where(and(eq(playerSkills.gameTitleNorm, skillGameKey(round.gameTitle)), inArray(playerSkills.userId, userIds)))
     .all();
   return new Map(rows.map((row) => [row.userId, row.skill]));
 }
@@ -85,11 +105,12 @@ function skillsFor(context: DatabaseContext, round: Round, userIds: string[]) {
  */
 export function serializeRoundTeams(context: DatabaseContext, round: Round, viewer: Viewer) {
   const canManage = canManageEvent(context, viewer, round);
+  const canRate = canRateSkills(context, viewer, round);
   const players = joinedPlayers(context, round.id);
   const playerById = new Map(players.map((player) => [player.userId, player]));
-  const skills = canManage ? skillsFor(context, round, players.map((player) => player.userId)) : new Map<string, number>();
+  const skills = canRate ? skillsFor(context, round, players.map((player) => player.userId)) : new Map<string, number>();
   const withSkill = (player: { userId: string; name: string }) =>
-    canManage ? { ...player, skill: skills.get(player.userId) ?? null } : player;
+    canRate ? { ...player, skill: skills.get(player.userId) ?? null } : player;
 
   const draw = context.db.select().from(roundTeamDraws).where(eq(roundTeamDraws.eventId, round.id)).get();
   let teams = null;
@@ -117,7 +138,7 @@ export function serializeRoundTeams(context: DatabaseContext, round: Round, view
       drawnAt: draw.drawnAt,
       drawnByUsername: drawnBy?.username ?? null,
       teams: lists.map((team) =>
-        canManage
+        canRate
           ? {
               ...team,
               skillSum: team.members.reduce(
@@ -143,6 +164,7 @@ export function serializeRoundTeams(context: DatabaseContext, round: Round, view
     roundId: round.id,
     selfUserId: viewer.id,
     canManage,
+    canRateSkills: canRate,
     isJoined: playerById.has(viewer.id),
     players: players.map(withSkill),
     myWishes,
@@ -377,8 +399,12 @@ export function registerRoundTeamRoutes(router: Router, context: DatabaseContext
       return;
     }
     const { actor, round } = loaded;
-    if (!canManageEvent(context, actor, round)) {
+    if (!canRateSkills(context, actor, round)) {
       response.status(403).json({ error: "verboten" });
+      return;
+    }
+    if (!isActive(round)) {
+      response.status(409).json({ error: "event_abgeschlossen" });
       return;
     }
     const parsed = skillSchema.safeParse(request.body);
@@ -386,13 +412,13 @@ export function registerRoundTeamRoutes(router: Router, context: DatabaseContext
       response.status(400).json({ error: "ungueltige_spielstaerke" });
       return;
     }
-    // Orgas bewerten nur Spieler, die in ihrer Runde angemeldet sind.
+    // Bewertet werden nur Spieler, die in dieser Runde angemeldet sind.
     const player = joinedPlayers(context, round.id).find((entry) => entry.userId === parsed.data.userId);
     if (!player) {
       response.status(400).json({ error: "spieler_nicht_dabei" });
       return;
     }
-    const gameTitleNorm = normalizeGameTitle(round.gameTitle);
+    const gameTitleNorm = skillGameKey(round.gameTitle);
     if (parsed.data.skill === null) {
       context.db
         .delete(playerSkills)

@@ -14,6 +14,7 @@ vi.mock("../push/push-service", async () => {
 import { createMatchdeskApp } from "../app";
 import { bootstrapAdmin } from "../db/bootstrap-admin";
 import { sendPushToEventParticipants } from "../push/push-service";
+import { skillGameKey } from "./round-team-routes";
 
 type StartedApp = Awaited<ReturnType<typeof createMatchdeskApp>>;
 type Agent = ReturnType<typeof request.agent>;
@@ -243,6 +244,63 @@ describe("Teams auslosen", () => {
     expect(cleared.body.roundTeams.teams).toBeNull();
   });
 
+  it("setzt Absager beim Wiederkommen auf „ohne Team“", async () => {
+    const { manager, roundId, players } = await setup(4);
+    const token = await csrf(manager.agent);
+    await manager.agent.post(`/api/events/${roundId}/teams/draw`).set(CSRF_HEADER, token).send({ teamCount: 2 }).expect(200);
+    const [a] = players;
+    const aToken = await csrf(a.agent);
+    await a.agent.post(`/api/events/${roundId}/participation`).set(CSRF_HEADER, aToken).send({ status: "declined" }).expect(200);
+    await a.agent.post(`/api/events/${roundId}/participation`).set(CSRF_HEADER, aToken).send({ status: "joined" }).expect(200);
+    const view = await manager.agent.get(`/api/events/${roundId}/teams`).expect(200);
+    expect(view.body.roundTeams.teams.unassigned.map((player: { userId: string }) => player.userId)).toEqual([a.user.id]);
+    const list = await a.agent.get("/api/events").expect(200);
+    const round = list.body.events.find((event: { id: string }) => event.id === roundId);
+    expect(round).toMatchObject({ teamsDrawn: true, myTeam: null });
+  });
+
+  it("zeigt Spielstärken nicht Orgas, die ihr Recht nur für ein Event haben", async () => {
+    const admin = request.agent(started!.app);
+    await login(admin, "hauptadmin");
+    const adminToken = await csrf(admin);
+    const mainEvent = await admin
+      .post("/api/main-events")
+      .set(CSRF_HEADER, adminToken)
+      .send({ name: "LAN", plannedStartAt: "2026-12-27T16:00:00.000Z" })
+      .expect(201);
+    const mainEventId = mainEvent.body.mainEvent.id as string;
+    await admin.post(`/api/main-events/${mainEventId}/start`).set(CSRF_HEADER, adminToken).expect(200);
+
+    const scoped = await createUser(admin, "eventorga");
+    await admin
+      .post(`/api/admin/users/${scoped.user.id}/grants`)
+      .set(CSRF_HEADER, adminToken)
+      .send({ roleKey: "manager", mainEventId })
+      .expect(201);
+    const scopedToken = await csrf(scoped.agent);
+    const round = await scoped.agent
+      .post("/api/events")
+      .set(CSRF_HEADER, scopedToken)
+      .send({ gameTitle: "Counter-Strike 2", startMode: "now", minPlayers: 2, maxPlayers: 10, mainEventId })
+      .expect(201);
+    const roundId = round.body.event.id as string;
+    const player = await createUser(admin, "spielerx");
+    await join(player.agent, roundId);
+    await join(admin, roundId);
+
+    const view = await scoped.agent.get(`/api/events/${roundId}/teams`).expect(200);
+    expect(view.body.roundTeams.canManage).toBe(true);
+    expect(view.body.roundTeams.canRateSkills).toBe(false);
+    expect(JSON.stringify(view.body.roundTeams.players)).not.toContain("skill");
+    await scoped.agent
+      .put(`/api/events/${roundId}/teams/skills`)
+      .set(CSRF_HEADER, scopedToken)
+      .send({ userId: player.user.id, skill: 5 })
+      .expect(403);
+    // Auslosen darf der Event-Orga trotzdem.
+    await scoped.agent.post(`/api/events/${roundId}/teams/draw`).set(CSRF_HEADER, scopedToken).send({ teamCount: 2 }).expect(200);
+  });
+
   it("verlangt genug Spieler und eine offene Runde", async () => {
     const { manager, roundId } = await setup(2);
     const token = await csrf(manager.agent);
@@ -264,5 +322,14 @@ describe("Teams auslosen", () => {
     const admin = request.agent(started!.app);
     await login(admin, "hauptadmin");
     await admin.get(`/api/events/${randomUUID()}/teams`).expect(404);
+  });
+});
+
+describe("skillGameKey", () => {
+  it("trennt Spiele mit Umlauten und nicht-lateinischen Titeln", () => {
+    expect(skillGameKey("Counter-Strike 2")).toBe(skillGameKey("counter strike 2"));
+    expect(skillGameKey("Über")).not.toBe(skillGameKey("Uber"));
+    expect(skillGameKey("Тетрис")).not.toBe(skillGameKey("大乱闘"));
+    expect(skillGameKey("Тетрис")).not.toBe("");
   });
 });

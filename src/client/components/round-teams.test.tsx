@@ -16,6 +16,7 @@ function data(overrides: Partial<RoundTeamsData>): RoundTeamsData {
     roundId: "r1",
     selfUserId: "u1",
     canManage: false,
+    canRateSkills: false,
     isJoined: true,
     players: [
       { userId: "u1", name: "Anna" },

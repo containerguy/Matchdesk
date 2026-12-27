@@ -85,6 +85,35 @@ describe("drawTeams", () => {
     expect(result.wishesKept).toBeLessThan(result.wishesTotal);
   });
 
+  it("hält eine Wunschgruppe zusammen, die genau ins größere Team passt", () => {
+    const wishes = [
+      ["p1", "p2"],
+      ["p2", "p3"],
+      ["p1", "p3"]
+    ].flatMap(([a, b]) => [
+      { userId: a, partnerUserId: b },
+      { userId: b, partnerUserId: a }
+    ]);
+    for (let seed = 0; seed < 20; seed += 1) {
+      const result = drawTeams({ players: ids(5), teamCount: 2, wishes, random: seeded(seed) });
+      expect(result.wishesKept).toBe(3);
+    }
+  });
+
+  it("bleibt auch bei 256 Spielern mit Stärke und Wünschen schnell", () => {
+    const players = ids(256).map((player, index) => ({ ...player, skill: (index * 7) % 5 + 1 }));
+    const wishes = Array.from({ length: 40 }, (_, index) => [
+      { userId: `p${index * 2 + 1}`, partnerUserId: `p${index * 2 + 2}` },
+      { userId: `p${index * 2 + 2}`, partnerUserId: `p${index * 2 + 1}` }
+    ]).flat();
+    for (const teamCount of [2, 4, 16]) {
+      const started = Date.now();
+      const result = drawTeams({ players, teamCount, wishes, useSkill: true });
+      expect(Date.now() - started).toBeLessThan(1000);
+      expect(Math.max(...result.skillSums) - Math.min(...result.skillSums)).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("lehnt ungültige Teamzahlen ab", () => {
     expect(() => drawTeams({ players: ids(3), teamCount: 1 })).toThrow("teamanzahl_ungueltig");
     expect(() => drawTeams({ players: ids(3), teamCount: 17 })).toThrow("teamanzahl_ungueltig");

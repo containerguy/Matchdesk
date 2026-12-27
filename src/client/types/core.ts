@@ -398,6 +398,8 @@ export type RoundTeams = {
   roundId: string;
   selfUserId: string;
   canManage: boolean;
+  /** Spielstärken sehen und setzen (Orga der Runde mit globalem Recht). */
+  canRateSkills: boolean;
   isJoined: boolean;
   players: RoundTeamPlayer[];
   myWishes: string[];

@@ -17,6 +17,7 @@ export const MIN_SKILL = 1;
 export const MAX_SKILL = 5;
 export const MAX_TEAMS = 16;
 export const MAX_WISHES = 2;
+const DRAW_BUDGET_MS = 250;
 
 export type DrawPlayer = { id: string; skill?: number | null };
 export type DrawWish = { userId: string; partnerUserId: string };
@@ -159,38 +160,64 @@ function attempt(
     sums[target] += groupSkill(group);
   }
 
-  // Tauschen: einzelne Spieler zweier Teams tauschen, wenn das die Spreizung senkt und keinen Wunsch bricht.
-  let current = evaluate(teams, skillOf, pairs);
-  for (let pass = 0; pass < 20; pass += 1) {
-    let improved = false;
-    for (let left = 0; left < teamCount; left += 1) {
-      for (let right = left + 1; right < teamCount; right += 1) {
-        for (let i = 0; i < teams[left].length; i += 1) {
-          for (let j = 0; j < teams[right].length; j += 1) {
-            const a = teams[left][i];
-            const b = teams[right][j];
-            if (skillOf.get(a) === skillOf.get(b)) {
-              continue;
-            }
-            teams[left][i] = b;
-            teams[right][j] = a;
-            const next = evaluate(teams, skillOf, pairs);
-            if (next.wishesKept >= current.wishesKept && next.spread < current.spread) {
-              current = next;
-              improved = true;
-            } else {
-              teams[left][i] = a;
-              teams[right][j] = b;
-            }
-          }
+  // Tauschen: zwischen stärkstem und schwächstem Team je einen Spieler tauschen, solange das die
+  // Summe der quadrierten Teamstärken senkt (streng fallend, endet also sicher). Nur Spieler ohne
+  // Wunschpartner im eigenen Team werden getauscht, damit kein erfüllter Wunsch verloren geht.
+  // Aufwand je Schritt: Größe des stärksten mal Größe des schwächsten Teams.
+  const partnersOf = new Map<string, string[]>();
+  for (const [a, b] of pairs) {
+    partnersOf.set(a, [...(partnersOf.get(a) ?? []), b]);
+    partnersOf.set(b, [...(partnersOf.get(b) ?? []), a]);
+  }
+  const teamOf = new Map<string, number>();
+  teams.forEach((members, index) => members.forEach((id) => teamOf.set(id, index)));
+  const swappable = (id: string) => !(partnersOf.get(id) ?? []).some((partner) => teamOf.get(partner) === teamOf.get(id));
+  const maxSteps = 4 * teams.reduce((sum, members) => sum + members.length, 0);
+  for (let step = 0; step < maxSteps; step += 1) {
+    let high = 0;
+    let low = 0;
+    for (let index = 1; index < teamCount; index += 1) {
+      if (sums[index] > sums[high]) high = index;
+      if (sums[index] < sums[low]) low = index;
+    }
+    const gap = sums[high] - sums[low];
+    if (gap <= 0) {
+      break;
+    }
+    // Bester Tausch: Stärkeunterschied d mit 0 < d < gap, möglichst nah an gap / 2.
+    let bestI = -1;
+    let bestJ = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < teams[high].length; i += 1) {
+      const a = teams[high][i];
+      if (!swappable(a)) continue;
+      for (let j = 0; j < teams[low].length; j += 1) {
+        const b = teams[low][j];
+        const delta = skillOf.get(a)! - skillOf.get(b)!;
+        if (delta <= 0 || delta >= gap || !swappable(b)) continue;
+        const score = Math.abs(gap - 2 * delta);
+        if (score < bestScore) {
+          bestScore = score;
+          bestI = i;
+          bestJ = j;
         }
       }
     }
-    if (!improved) {
+    if (bestI < 0) {
       break;
     }
+    const a = teams[high][bestI];
+    const b = teams[low][bestJ];
+    const delta = skillOf.get(a)! - skillOf.get(b)!;
+    teams[high][bestI] = b;
+    teams[low][bestJ] = a;
+    teamOf.set(a, low);
+    teamOf.set(b, high);
+    sums[high] -= delta;
+    sums[low] += delta;
   }
 
+  const current = evaluate(teams, skillOf, pairs);
   return { teams: teams.map((members) => [...members]), spread: current.spread, wishesKept: current.wishesKept };
 }
 
@@ -225,12 +252,15 @@ export function drawTeams(input: {
   const capacities = Array.from({ length: teamCount }, (_, index) => base + (bigger.has(index) ? 1 : 0));
 
   const pairs = mutualWishPairs(ids, input.wishes ?? []);
-  const groups = buildGroups(ids, pairs, base, random);
+  // Eine Wunschgruppe darf so groß werden wie das größte Team.
+  const groups = buildGroups(ids, pairs, extra > 0 ? base + 1 : base, random);
 
   const attempts = Math.max(1, input.attempts ?? 60);
   let best: Candidate | null = null;
   let ties = 0;
-  for (let round = 0; round < attempts; round += 1) {
+  // Zeitbudget: Die Auslosung läuft synchron im Request; nach DRAW_BUDGET_MS zählt der beste Versuch bisher.
+  const deadline = Date.now() + DRAW_BUDGET_MS;
+  for (let round = 0; round < attempts && (round === 0 || Date.now() < deadline); round += 1) {
     const candidate = attempt(groups, capacities, skillOf, pairs, random);
     if (!best || better(candidate, best)) {
       best = candidate;

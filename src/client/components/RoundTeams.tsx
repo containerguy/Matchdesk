@@ -84,7 +84,7 @@ export function RoundTeams({ roundId, isActive }: RoundTeamsProps) {
   const teamOptions = Array.from({ length: maxTeams - 1 }, (_, index) => index + 2);
   const others = data.players.filter((player) => !isSelf(player, data));
   const wishes = wishDraft ?? data.myWishes;
-  const showSkill = data.canManage;
+  const showSkill = data.canRateSkills;
 
   function memberLabel(player: RoundTeamPlayer) {
     return showSkill && player.skill ? `${player.name} (${player.skill})` : player.name;
@@ -207,7 +207,7 @@ export function RoundTeams({ roundId, isActive }: RoundTeamsProps) {
 
       {data.canManage && isActive && playerCount >= 2 ? (
         <div className="round-teams-manage">
-          {useSkill ? (
+          {useSkill && data.canRateSkills ? (
             <details className="round-teams-skills">
               <summary>{t("teams.skills.summary")}</summary>
               <p className="muted">{t("teams.skills.hint")}</p>

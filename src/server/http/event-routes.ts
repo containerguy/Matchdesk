@@ -6,7 +6,7 @@ import { currentMainEventIdOf, requireUser } from "../auth/current-user";
 import { enforceApiTokenWriteAccess } from "../auth/matchdesk-auth";
 import { tryWriteAuditLog, writeAuditLog } from "../audit-log";
 import type { DatabaseContext } from "../db/client";
-import { appSettings, gameEvents, participations, roundTeamDraws, roundTeamMembers, users } from "../db/schema";
+import { appSettings, gameEvents, participations, roundTeamDraws, roundTeamMembers, roundTeamWishes, users } from "../db/schema";
 import { deriveEventStatus, eventInputSchema, shouldAutoArchive } from "../domain/events";
 import { acceptsRounds, withMainEventLabel } from "../domain/main-events";
 import { findBindingForTitle, getBinding } from "../domain/gameservers/bindings";
@@ -643,6 +643,18 @@ export function createEventRouter(context: DatabaseContext) {
           }
         })
         .run();
+
+      if (parsed.data.status !== "joined") {
+        // 0042: Wer absagt, verliert Teamplatz und eigene Wunschpartner; kommt er zurück, steht er „ohne Team“.
+        context.db
+          .delete(roundTeamMembers)
+          .where(and(eq(roundTeamMembers.eventId, event.id), eq(roundTeamMembers.userId, actor.id)))
+          .run();
+        context.db
+          .delete(roundTeamWishes)
+          .where(and(eq(roundTeamWishes.eventId, event.id), eq(roundTeamWishes.userId, actor.id)))
+          .run();
+      }
 
       const previousStatus = event.status;
       const nextStatus = recalculateEventStatus(context, event);
