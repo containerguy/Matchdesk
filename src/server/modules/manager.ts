@@ -1106,6 +1106,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
             ? { label: localize(manifest.profile.label, user.locale ?? undefined), order: manifest.profile.order }
             : null,
           startNotice: manifest.startNotice,
+          eventNotice: manifest.eventNotice,
           permissions,
           menu: manifest.menu
             .filter((entry) => !entry.permission || permissions.includes(entry.permission))
@@ -1113,7 +1114,9 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
               path: entry.path,
               label: localize(entry.label, user.locale ?? undefined),
               icon: entry.icon ?? null,
-              order: entry.order
+              order: entry.order,
+              section: entry.section,
+              description: entry.description ? localize(entry.description, user.locale ?? undefined) : null
             })),
           i18n: { de: readCatalog(runtime, "de") ?? {}, en: readCatalog(runtime, "en") ?? {} }
         };

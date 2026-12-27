@@ -34,6 +34,7 @@ const ALIASES: Record<string, string[]> = {
   ut: ["unrealtournament"],
   tf2: ["teamfortress2"],
   mc: ["minecraft"],
+  mcbe: ["minecraftbedrock", "minecraftbedrockedition"],
   aoe2: ["ageofempires2", "ageofempiresii", "ageofempiresiidefinitiveedition"],
   aoe4: ["ageofempires4", "ageofempiresiv", "ageofempiresivanniversaryedition"]
 };
@@ -60,9 +61,19 @@ function matchScore(a: string, b: string): number {
   return 0;
 }
 
-export function suggestScheme(row: Pick<MatchdeskAmpInstanceRow, "module" | "moduleDisplayName" | "friendlyName">) {
-  if (row.module === "Minecraft") return "minecraft" as const;
+/** Standardports von Minecraft Bedrock (IPv4/IPv6, UDP). */
+const BEDROCK_PORTS = new Set([19132, 19133]);
+
+export function suggestScheme(
+  row: Pick<MatchdeskAmpInstanceRow, "module" | "moduleDisplayName" | "friendlyName"> &
+    Partial<Pick<MatchdeskAmpInstanceRow, "gamePort">>
+) {
   const text = `${row.moduleDisplayName} ${row.friendlyName}`.toLowerCase();
+  // AMP führt Java und Bedrock im selben Modul "Minecraft"; Bedrock erkennt man am Namen oder Port.
+  if (/bedrock/.test(text)) return "bedrock" as const;
+  if (row.module === "Minecraft") {
+    return row.gamePort != null && BEDROCK_PORTS.has(row.gamePort) ? ("bedrock" as const) : ("minecraft" as const);
+  }
   // v0.14.0: eigene Links für UT2004 (ut2004://) und die Steam-Version von Factorio (steam://run)
   if (/unreal tournament 2004|ut ?2004/.test(text)) return "ut2004" as const;
   if (/factorio/.test(text)) return "factorio" as const;

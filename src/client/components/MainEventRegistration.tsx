@@ -30,8 +30,8 @@ export function MainEventRegistrationEditor({
   const [reminders, setReminders] = useState(mainEvent.remindersEnabled !== false);
 
   return (
-    <details className="main-event-registration">
-      <summary>{t("mainEvents.registration.toggle")}</summary>
+    <div className="main-event-registration">
+      <h3>{t("mainEvents.registration.toggle")}</h3>
       <form
         className="form-grid"
         onSubmit={(event) => {
@@ -65,7 +65,7 @@ export function MainEventRegistrationEditor({
           {t("mainEvents.registration.save")}
         </button>
       </form>
-    </details>
+    </div>
   );
 }
 
@@ -112,7 +112,7 @@ export function MainEventParticipantList({ mainEvent }: { mainEvent: MainEvent }
       {error ? <p className="error">{error}</p> : null}
       {overview ? (
         <div className="main-event-overview-body">
-          {overview.participants.length === 0 ? <p className="muted">{t("mainEvents.overview.empty")}</p> : null}
+          {overview.participants.length === 0 ? <p className="empty-state">{t("mainEvents.overview.empty")}</p> : null}
           {overviewGroups.map((group) => {
             const people = overview.participants.filter((person) => person.status === group.status);
             if (people.length === 0) {

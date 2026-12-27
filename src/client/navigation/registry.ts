@@ -6,10 +6,17 @@ import type { RuntimeModuleInfo } from "../modules/types";
 /**
  * Zentrale Menüliste der App.
  *
- * Jeder Bereich (Runden, Events, Infos, Admin …) und jedes Modul (z. B. Pizza) trägt hier
- * einen Menüpunkt ein. Ein Modul liefert ein `AppModule` mit seinen Menüpunkten; die Shell
- * baut daraus Hauptmenü, mobile Tab-Leiste und Routing. Ein Modul zu entfernen heißt, es aus
- * `appModules` zu streichen — die Shell selbst kennt keine Modulnamen.
+ * Jeder feste Bereich (Runden, Event, Mitmachen, Admin …) trägt hier einen Menüpunkt ein. Ein
+ * eingebautes Modul liefert ein `AppModule` mit seinen Menüpunkten; die Shell baut daraus
+ * Hauptmenü, mobile Tab-Leiste und Routing. Ein Modul zu entfernen heißt, es aus `appModules`
+ * zu streichen — die Shell selbst kennt keine Modulnamen.
+ *
+ * Laufzeit-Module (installiert über `GET /api/modules`, z. B. Pizza) bekommen dagegen **keinen**
+ * eigenen Hauptmenüpunkt: Ihre Menüeinträge erscheinen nur unter der festen Sammelseite
+ * „Mitmachen" (`id: "mitmachen"` in `createCoreModule`), damit die Zahl der Hauptmenüpunkte nicht
+ * von der Zahl der installierten Module abhängt (Befund B4). Einträge mit `section: "games"` landen
+ * stattdessen unter der zweiten festen Sammelseite „Spiele“ (`id: "games"`). Siehe `moduleMenuEntries` und
+ * `resolveModuleMenuEntry` in `../modules/runtime`.
  */
 
 export type NavContext = {
@@ -39,6 +46,8 @@ export type NavPage = {
   /** SVG-Pfad (24×24) für die mobile Tab-Leiste. */
   icon: string;
   hero: (t: TFunction, ctx: NavContext) => PageHero;
+  /** Ohne Seitenkopf: die Seite gestaltet die Fläche selbst (z. B. „Spiele“ mit eingebettetem Spiel). */
+  bare?: boolean;
   /**
    * Gibt es die Seite gerade überhaupt (z. B. Modul eingeschaltet)? Abgeschaltete Seiten sind
    * auch per Hash nicht erreichbar. Fehlt der Eintrag, ist die Seite immer da.

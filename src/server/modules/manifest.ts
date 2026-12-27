@@ -37,14 +37,21 @@ const permissionSchema = z.object({
 });
 
 const menuEntrySchema = z.object({
-  /** Unterpfad der Modulseite: `#m/<id>/<path>`; leer = Startseite des Moduls. */
+  /** Unterpfad der Modulseite: `#mitmachen/<id>/<path>`; leer = Startseite des Moduls. */
   path: z.string().regex(/^[a-z0-9-]{0,40}$/).default(""),
   label: localizedTextSchema,
-  /** SVG-Pfad (24×24) für die mobile Tab-Leiste. */
+  /** SVG-Pfad (24×24), reserviert für künftige Icon-Anzeigen. */
   icon: z.string().max(2000).optional(),
   order: z.number().int().min(0).max(1000).default(50),
   /** Nur sichtbar mit diesem Recht; fehlt es, sehen alle Angemeldeten den Eintrag. */
-  permission: z.string().optional()
+  permission: z.string().optional(),
+  /**
+   * Sammelseite des Eintrags: `mitmachen` (Standard, `#mitmachen/…`) oder `games`
+   * (Hauptmenüpunkt „Spiele“, `#games/…`, Seite ohne Seitenkopf und Karte).
+   */
+  section: z.enum(["mitmachen", "games"]).default("mitmachen"),
+  /** Kurzbeschreibung, z. B. für die Kachel in der Spieleauswahl. */
+  description: localizedTextSchema.optional()
 });
 
 export const moduleManifestSchema = z
@@ -77,6 +84,8 @@ export const moduleManifestSchema = z
       .optional(),
     /** Hinweis oben auf der Startseite, gerendert von `Notice` aus client.mjs (z. B. „Spielkonten nachtragen“). */
     startNotice: z.boolean().default(false),
+    /** Hinweiszeile je Event-Karte unter „Events“, gerendert von `EventNotice` aus client.mjs. */
+    eventNotice: z.boolean().default(false),
     /** Alle Tabellen des Moduls in FK-Reihenfolge (für Backup, Export und Deinstallation). */
     tables: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).default([]),
     /** Namen von Umgebungsvariablen (ohne MATCHDESK_-Präfix), die das Modul lesen darf. */

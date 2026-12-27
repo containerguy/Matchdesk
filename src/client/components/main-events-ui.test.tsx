@@ -64,12 +64,28 @@ async function render(element: React.ReactElement) {
   };
 }
 
-function setInputValue(input: HTMLInputElement | HTMLSelectElement, value: string) {
-  const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+function setInputValue(input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string) {
+  const proto =
+    input instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : input instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value")!.set!;
   setter.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/** Das Rundenformular steckt hinter dem Knopf „Neue Runde“, auf jeder Breite. */
+async function openCreateForm(container: HTMLElement) {
+  const open = Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent === "Neue Runde"
+  ) as HTMLButtonElement;
+  await act(async () => {
+    open.click();
+    await flush();
+  });
 }
 
 afterEach(() => {
@@ -142,6 +158,19 @@ afterEach(() => {
 });
 
 describe("Events mit Start und Ende – Oberfläche", () => {
+  it("shows the Infos entry point only when the admin enabled the general info text", async () => {
+    installRequests([mainEvent({})]);
+    const withLink = await render(<MainEventsPanel showInfosLink />);
+    const link = withLink.container.querySelector('a[href="#main-events/infos"]');
+    expect(link?.textContent).toBe("Informationen und Hinweise");
+    await withLink.cleanup();
+
+    installRequests([mainEvent({})]);
+    const withoutLink = await render(<MainEventsPanel />);
+    expect(withoutLink.container.querySelector('a[href="#main-events/infos"]')).toBeNull();
+    await withoutLink.cleanup();
+  });
+
   it("groups rounds by event and narrows to the current event from the global switcher", async () => {
     installRequests([mainEvent({})]);
     const rendered = await render(<EventBoard currentUser={manager} mode="events" />);
@@ -185,6 +214,7 @@ describe("Events mit Start und Ende – Oberfläche", () => {
     const rendered = await render(
       <EventBoard currentUser={{ ...manager, currentMainEventId: "m-2" }} mode="manager" />
     );
+    await openCreateForm(rendered.container);
     const mainEventSelect = Array.from(rendered.container.querySelectorAll("form.event-form select")).find((select) =>
       Array.from((select as HTMLSelectElement).options).some((option) => option.value === "m-2")
     ) as HTMLSelectElement;
@@ -228,9 +258,10 @@ describe("Events mit Start und Ende – Oberfläche", () => {
   it("preselects the running event and sends null for 'Kein Event'", async () => {
     const posted = installRequests([mainEvent({})]);
     const rendered = await render(<EventBoard currentUser={manager} mode="manager" />);
+    await openCreateForm(rendered.container);
 
-    const title = rendered.container.querySelector("form.event-form input") as HTMLInputElement;
-    const form = rendered.container.querySelector("form.event-form") as HTMLFormElement;
+    let title = rendered.container.querySelector("form.event-form input") as HTMLInputElement;
+    let form = rendered.container.querySelector("form.event-form") as HTMLFormElement;
     await act(async () => {
       setInputValue(title, "Quake");
       await flush();
@@ -242,6 +273,10 @@ describe("Events mit Start und Ende – Oberfläche", () => {
     expect(posted.at(-1)?.body).toMatchObject({ gameTitle: "Quake", mainEventId: "m-1" });
     expect(posted.at(-1)?.body).not.toHaveProperty("notifyAll");
 
+    // Nach dem Anlegen schließt sich die Karte wieder; für die nächste Runde erneut öffnen.
+    await openCreateForm(rendered.container);
+    title = rendered.container.querySelector("form.event-form input") as HTMLInputElement;
+    form = rendered.container.querySelector("form.event-form") as HTMLFormElement;
     const mainEventSelect = Array.from(rendered.container.querySelectorAll("form.event-form select")).find((select) =>
       Array.from((select as HTMLSelectElement).options).some((option) => option.value === "m-1")
     ) as HTMLSelectElement;
@@ -257,6 +292,9 @@ describe("Events mit Start und Ende – Oberfläche", () => {
     });
     expect(posted.at(-1)?.body).toMatchObject({ gameTitle: "Solo", mainEventId: null, notifyAll: false });
 
+    await openCreateForm(rendered.container);
+    title = rendered.container.querySelector("form.event-form input") as HTMLInputElement;
+    form = rendered.container.querySelector("form.event-form") as HTMLFormElement;
     const notifyAll = Array.from(rendered.container.querySelectorAll("form.event-form label")).find((label) =>
       label.textContent?.includes("Alle benachrichtigen")
     )?.querySelector("input") as HTMLInputElement;
@@ -276,6 +314,7 @@ describe("Events mit Start und Ende – Oberfläche", () => {
   it("makes you choose the event when several run and you joined none or several", async () => {
     const posted = installRequests([mainEvent({}), mainEvent({ id: "m-2", name: "Turnier" })]);
     const rendered = await render(<EventBoard currentUser={manager} mode="manager" />);
+    await openCreateForm(rendered.container);
 
     const title = rendered.container.querySelector("form.event-form input") as HTMLInputElement;
     const form = rendered.container.querySelector("form.event-form") as HTMLFormElement;
@@ -310,6 +349,7 @@ describe("Events mit Start und Ende – Oberfläche", () => {
   it("preselects the one running event you joined", async () => {
     installRequests([mainEvent({}), mainEvent({ id: "m-2", name: "Turnier", myParticipation: "joined" })]);
     const rendered = await render(<EventBoard currentUser={manager} mode="manager" />);
+    await openCreateForm(rendered.container);
     const mainEventSelect = Array.from(rendered.container.querySelectorAll("form.event-form select")).find((select) =>
       Array.from((select as HTMLSelectElement).options).some((option) => option.value === "m-2")
     ) as HTMLSelectElement;
@@ -557,7 +597,9 @@ describe("Events mit Start und Ende – Oberfläche", () => {
     });
     const rendered = await render(<MainEventsPanel />);
 
-    const editor = rendered.container.querySelector(".main-event-registration") as HTMLDetailsElement;
+    const editor = rendered.container.querySelector(".main-event-registration") as HTMLElement;
+    // R5 (HCI-124): Anmeldung ist die häufigste Aktion der Seite und darf nicht hinter <details> stecken.
+    expect(editor.tagName).not.toBe("DETAILS");
     const seats = editor.querySelector('input[type="number"]') as HTMLInputElement;
     await act(async () => {
       setInputValue(seats, "12");
@@ -582,5 +624,106 @@ describe("Events mit Start und Ende – Oberfläche", () => {
     expect(text).toContain("Noch keine Antwort (1)");
     expect(overview.querySelector("a")!.getAttribute("href")).toBe("/api/main-events/m-1/participants.csv");
     await rendered.cleanup();
+  });
+
+  it("lets managers send a broadcast without expanding anything first", async () => {
+    const posted: Array<Record<string, unknown>> = [];
+    requestMock.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (options?.method === "POST" && url.endsWith("/broadcasts")) {
+        posted.push(JSON.parse(String(options.body)) as Record<string, unknown>);
+        return { broadcast: { id: "b-1", recipientCount: 3 } };
+      }
+      if (url.endsWith("/broadcasts")) return { broadcasts: [] };
+      if (url === "/api/main-events/m-1/participants") {
+        return { participants: [], noResponse: [] };
+      }
+      if (url === "/api/main-events") return { mainEvents: [mainEvent({ status: "planned" })] };
+      throw new Error(`unexpected ${url}`);
+    });
+    const rendered = await render(<MainEventsPanel />);
+
+    const broadcast = rendered.container.querySelector(".main-event-broadcast") as HTMLElement;
+    // R5 (HCI-124): Rundnachricht ist laut Abnahmekriterium ohne Aufklappen erreichbar.
+    expect(broadcast.tagName).not.toBe("DETAILS");
+    const subject = broadcast.querySelector("input") as HTMLInputElement;
+    const body = broadcast.querySelector("textarea") as HTMLTextAreaElement;
+    await act(async () => {
+      setInputValue(subject, "LAN startet bald");
+      setInputValue(body, "Bringt Headsets mit.");
+      await flush();
+    });
+    await act(async () => {
+      (broadcast.querySelector("form") as HTMLFormElement).requestSubmit();
+      await flush();
+    });
+    expect(posted).toEqual([
+      { subject: "LAN startet bald", body: "Bringt Headsets mit.", audience: ["joined", "interested", "waitlisted"] }
+    ]);
+    await rendered.cleanup();
+  });
+
+  it("HCI-275: renders an eventNotice module in every visible card, even ended ones, with the right mainEventId and re-renders on participation change", async () => {
+    let events = [
+      mainEvent({ id: "m-1", name: "LAN Herbst", status: "running", myParticipation: null }),
+      mainEvent({ id: "m-2", name: "Frühjahr", status: "ended" })
+    ];
+    requestMock.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (options?.method === "POST" && url.endsWith("/participation")) {
+        events = events.map((entry) => (entry.id === "m-1" ? { ...entry, myParticipation: "joined" } : entry));
+        return { mainEvent: events[0] };
+      }
+      if (url === "/api/main-events") return { mainEvents: events };
+      throw new Error(`unexpected ${url}`);
+    });
+    const clientUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(
+      `// HCI-275-main-events-ui\nexport default (host) => ({
+        EventNotice: (props) => host.React.createElement(
+          "span",
+          { className: "event-notice-demo" },
+          props.mainEventId + ":" + props.myParticipation
+        )
+      });`
+    )}`;
+    const module = {
+      id: "demo",
+      version: "1.0.0",
+      name: "Demo",
+      clientUrl,
+      adminPage: false,
+      eventNotice: true,
+      permissions: [],
+      menu: [],
+      i18n: { de: {}, en: {} }
+    };
+    const rendered = await render(
+      <MainEventsPanel canManage={false} runtimeModules={[module]} currentUser={manager} />
+    );
+    await act(async () => {
+      await flush();
+    });
+    const notices = Array.from(rendered.container.querySelectorAll(".event-notice-demo")).map((el) => el.textContent);
+    expect(notices).toEqual(["m-1:null", "m-2:null"]);
+
+    const join = Array.from(rendered.container.querySelectorAll(".main-event-participation button")).find(
+      (button) => button.textContent === "Dabei"
+    ) as HTMLButtonElement;
+    await act(async () => {
+      join.click();
+      await flush();
+    });
+    expect(rendered.container.querySelector(".event-notice-demo")?.textContent).toBe("m-1:joined");
+    await rendered.cleanup();
+  });
+
+  it("stays pixel-identical without an eventNotice module", async () => {
+    installRequests([mainEvent({})]);
+    const withoutModules = await render(<MainEventsPanel canManage={false} currentUser={manager} />);
+    const without = withoutModules.container.innerHTML;
+    await withoutModules.cleanup();
+
+    installRequests([mainEvent({})]);
+    const bare = await render(<MainEventsPanel canManage={false} />);
+    expect(bare.container.innerHTML).toBe(without);
+    await bare.cleanup();
   });
 });

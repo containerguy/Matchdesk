@@ -278,7 +278,7 @@ export function BindingsAdmin({ gameCatalog }: BindingsAdminProps) {
         </>
       ) : null}
       {!ampLoading && !ampError && openSuggestions.length === 0 ? (
-        <p className="muted">{t("admin.amp.suggestions.none")}</p>
+        <p className="empty-state">{t("admin.amp.suggestions.none")}</p>
       ) : null}
       {openSuggestions.length > 0 ? (
         <>
@@ -354,7 +354,7 @@ export function BindingsAdmin({ gameCatalog }: BindingsAdminProps) {
 
       <h3>{t("admin.amp.bindings.existing")}</h3>
       {bindings.length === 0 ? (
-        <p className="muted">{t("admin.amp.bindings.empty")}</p>
+        <p className="empty-state">{t("admin.amp.bindings.empty")}</p>
       ) : (
         <table className="admin-table">
           <thead>
@@ -455,6 +455,7 @@ export function BindingsAdmin({ gameCatalog }: BindingsAdminProps) {
             <option value="ut2004">{t("admin.amp.bindings.scheme.ut2004")}</option>
             <option value="factorio">{t("admin.amp.bindings.scheme.factorio")}</option>
             <option value="minecraft">{t("admin.amp.bindings.scheme.minecraft")}</option>
+            <option value="bedrock">{t("admin.amp.bindings.scheme.bedrock")}</option>
             <option value="copy">{t("admin.amp.bindings.scheme.copy")}</option>
           </select>
         </label>

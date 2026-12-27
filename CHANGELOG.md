@@ -1,8 +1,107 @@
 # Matchdesk Changelog (formerly Hermes)
 
-Versions are annotated tags `vX.Y.Z` on `main`. Each entry mirrors the
-`chore(release): vX.Y.Z` commit that bumps `package.json`,
-`package-lock.json`, and `src/server/openapi/hermes-api.yaml`.
+Versions are tags `vX.Y.Z` on `main`. Since v0.22.0, release-please writes
+each entry from the Conventional Commits on `main` in its release PR
+`chore(release): vX.Y.Z`, which also bumps `package.json`,
+`package-lock.json`, and `src/server/openapi/matchdesk-api.yaml` (see
+`building.md`, section "Release"). Entries up to v0.21.0 were written by hand.
+
+## Unreleased
+
+### Modules
+
+- Module routes under `/api/m/<id>` now get the unchanged JSON request body:
+  `ctx.rawBody(request)` returns it as a `Buffer` (otherwise `undefined`).
+  Modules need it to verify webhook signatures (e.g. `X-Hub-Signature-256`
+  from Meta for the planned WhatsApp module). The core keeps the raw body
+  only for `/api/m/*`; JSON parsing and the 1 MB limit are unchanged
+  everywhere. The module API stays at version 1 (additive change); modules
+  that use `ctx.rawBody` must check that it exists, since cores up to and
+  including v0.21.0 do not have it.
+
+## [0.24.0](https://github.com/containerguy/Matchdesk/compare/v0.23.0...v0.24.0) (2026-12-24)
+
+
+### Features
+
+* **gameservers:** Minecraft Bedrock über AMP ([#90](https://github.com/containerguy/Matchdesk/issues/90)) ([2ba9c9b](https://github.com/containerguy/Matchdesk/commit/2ba9c9beb0654a9bcd6319ec96d41a4cba1451e7))
+* **modules:** Hauptmenüpunkt „Spiele“ für Spiele-Module ([63c682c](https://github.com/containerguy/Matchdesk/commit/63c682c47e99c2c60f134e696e1a69f50218abd5))
+* **modules:** Modul-Slot EventNotice je Event-Karte (HCI-275, [#75](https://github.com/containerguy/Matchdesk/issues/75)) ([42c171f](https://github.com/containerguy/Matchdesk/commit/42c171f64953b86e3fd2d50d4c9c05c8ede077e8))
+
+
+### Bug Fixes
+
+* **deps:** semver unter node-abi auf gepatchte Version (GHSA-rfgr-cjwv-66j6) ([#91](https://github.com/containerguy/Matchdesk/issues/91)) ([a62a3c2](https://github.com/containerguy/Matchdesk/commit/a62a3c2780a211dd79971713ed40ec05eb10c84b))
+
+## [0.23.0](https://github.com/containerguy/Matchdesk/compare/v0.22.0...v0.23.0) (2026-11-15)
+
+
+### Features
+
+* **ui:** Baustein Reiterleiste .tab-strip (HCI-274) ([ee47d29](https://github.com/containerguy/Matchdesk/commit/ee47d29fab92f352a46ebbc097df648001a2082b))
+
+
+### Bug Fixes
+
+* **deps:** aws-sdk/xml-builder auf 3.972.43 heben (Dependabot [#70](https://github.com/containerguy/Matchdesk/issues/70)) ([bffa198](https://github.com/containerguy/Matchdesk/commit/bffa198573d6492194f6a6268a9d23c228097ec2))
+
+## [0.22.0](https://github.com/containerguy/Matchdesk/compare/v0.21.0...v0.22.0) (2026-11-14)
+
+
+### Features
+
+* **events:** Runden-Board mit Beitreten und Archivieren als Zeilenaktion ([5426b98](https://github.com/containerguy/Matchdesk/commit/5426b98526e90233fe4691f2b0ed4b56ef7736f7))
+* **events:** Rundenformular-Feld heißt jetzt „Gehört zu“ (HCI-125) ([e17947a](https://github.com/containerguy/Matchdesk/commit/e17947aaa262a3cf83905f0bcb908212c7166019))
+* P4 Neue Runde anlegen: Handy und Desktop gleich (HCI-111) ([e54438e](https://github.com/containerguy/Matchdesk/commit/e54438e290f8f86809d359feea232e74630e096b))
+* **ui:** Anmeldung und Rundnachricht ohne Aufklappen erreichbar (HCI-124) ([58bc2f5](https://github.com/containerguy/Matchdesk/commit/58bc2f5d9dec99ed34b4fd3884c1e9ff550c74a5))
+* **ui:** Sammelseite „Mitmachen“ für alle Modulseiten, Hauptmenü von 11 auf 4 Punkte (HCI-113) ([db3aa62](https://github.com/containerguy/Matchdesk/commit/db3aa62cbd906a1913d90257ad9915d6e8158056))
+
+
+### Bug Fixes
+
+* **styles:** [@media](https://github.com/media)-Block schließen, .module-secret* wieder global ([c8dc426](https://github.com/containerguy/Matchdesk/commit/c8dc426cda9ca1af0836d2f36dd94ed0ffc1905f))
+
+## v0.21.0 — Module credentials in the admin, consistent UI, tool updates (2026-11-05)
+
+### Upgrade note
+
+- Migration `0040_module_secrets` runs automatically on start and creates
+  `module_secrets`. Take a backup before updating, as for every migration.
+  Restores need a snapshot with the same migration state; the new table is
+  part of the restore.
+- Module credentials are encrypted with a key derived from
+  `MATCHDESK_DEVICE_KEY_SECRET` (or `HERMES_DEVICE_KEY_SECRET`). Set it once
+  and never change it, otherwise stored credentials become unreadable and
+  must be entered again. Without it, a default key is used and the admin
+  page shows a warning.
+- Module updates to install afterwards (Admin → Modules shows them as
+  updates): extras, pizza and polls 1.0.1, telegram 1.0.2, sms 1.0.1,
+  presence 1.1.1 (tray agent with installer since 1.1.0).
+
+### Modules
+
+- Admin → Modules → <module> has a new **Credentials** section (e.g. the
+  Telegram bot token or SMS gateway keys): status per secret (environment,
+  stored, missing, unreadable), enter, replace or remove. Values are stored
+  encrypted (AES-256-GCM) and never shown again. A set environment variable
+  still takes precedence. A running module restarts after a change.
+
+### Interface
+
+- Shared building blocks across the app: one button style (also for
+  links), one badge style for states, one list-row layout with actions on
+  the right and rare actions under "More", styled empty states and
+  collapsible sections. Module pages sit in a card below the page header;
+  headings no longer end with a period.
+- Admin → Modules: installed and available modules use the same row
+  layout with at most three buttons per module; update, export and
+  uninstall are in the "More" menu.
+
+### Dependencies
+
+- Development tools updated (esbuild 0.28.2, vite 7.3.7, vitest 4.1.12,
+  tsx 4.23.15 and indirect packages). `npm audit` no longer reports
+  findings in development packages. The runtime image is unchanged.
 
 ## v0.20.0 — Matchdesk: modules, roles and rights, event preparation, parallel events (2026-11-04)
 

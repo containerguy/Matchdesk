@@ -558,89 +558,15 @@ h2 {
   gap: 16px;
 }
 
-.manager-board {
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
-  align-items: start;
-}
-
-.manager-board .board-toolbar,
-.manager-board .notice,
-.manager-board .error,
-.manager-board .access-panel {
-  grid-column: 1 / -1;
-}
-
-.manager-board .event-list {
-  grid-column: 1;
-}
-
-.manager-board .event-form {
-  grid-column: 2;
-  position: sticky;
-  top: 92px;
-}
-
-.events-board .event-list {
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-}
-
-.event-board--compact.manager-board {
-  grid-template-columns: 1fr;
-}
-
-.event-board--compact.manager-board .event-list--compact {
-  grid-column: 1;
-}
-
-.event-list--compact {
+.event-row-details {
+  flex-basis: 100%;
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 10px;
-  align-content: start;
-}
-
-.event-board--expandable.events-board .event-list--expandable {
-  grid-template-columns: 1fr;
-}
-
-.event-list--expandable:not(.event-list--compact) {
-  gap: 16px;
-}
-
-.event-expandable {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  gap: 14px;
   min-width: 0;
-}
-
-.event-expandable:has(.event-expanded-panel) .event-compact-tile {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  box-shadow: none;
-}
-
-.event-expanded-panel {
-  margin-top: -1px;
-}
-
-.event-card--expanded-follow {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  margin-top: 0;
-}
-
-.event-header--expanded-follow {
-  margin-bottom: 4px;
-}
-
-.event-compact-chevron {
-  flex-shrink: 0;
-  align-self: center;
-  font-size: 0.65rem;
-  color: var(--muted);
-  line-height: 1;
-  padding: 2px;
 }
 
 .event-compact-primary-action {
@@ -649,97 +575,6 @@ h2 {
 
 .event-compact-primary-action button {
   width: 100%;
-}
-
-.event-compact-tile {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  text-align: left;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, var(--paper) 100%);
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  min-height: 44px;
-  font: inherit;
-  color: inherit;
-}
-
-.event-compact-tile:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.event-compact-icon {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-}
-
-.event-compact-tile-body {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.event-compact-title {
-  font-weight: 900;
-  font-size: 0.92rem;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.event-compact-start {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted);
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.event-compact-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--line);
-  overflow: hidden;
-}
-
-.event-compact-fill {
-  height: 100%;
-  background: var(--teal);
-  border-radius: 999px;
-  min-width: 0;
-}
-
-.event-compact-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.event-compact-count {
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: var(--muted);
-}
-
-.event-compact-tile .status-pill {
-  font-size: 0.7rem;
-  padding: 4px 8px;
-}
-
-.event-compact-empty {
-  grid-column: 1 / -1;
 }
 
 .event-overlay-panel {
@@ -896,54 +731,6 @@ h2 {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-}
-
-.event-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.event-organizer {
-  font-size: 0.88rem;
-  color: var(--muted);
-  font-weight: 800;
-}
-
-.event-organizer strong {
-  color: var(--ink);
-  font-weight: 900;
-}
-
-.event-relative-start {
-  font-size: 0.88rem;
-  font-weight: 900;
-  color: var(--teal);
-}
-
-.event-self-status {
-  margin: 12px 0 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-weight: 800;
-  font-size: 0.88rem;
-}
-
-.event-self-joined {
-  background: #dff5e8;
-  color: var(--green);
-  border: 1px solid rgba(15, 118, 110, 0.25);
-}
-
-.event-self-declined {
-  background: #fff5f5;
-  color: #9f1239;
-  border: 1px solid rgba(190, 18, 60, 0.2);
 }
 
 .event-capacity-block {
@@ -1145,38 +932,6 @@ dd {
 
 .action-row button {
   flex: 1 1 180px;
-  min-width: 0;
-}
-
-.action-row button.participation-btn {
-  background: var(--paper);
-  color: var(--ink);
-  border: 2px solid var(--line);
-}
-
-.action-row button.participation-btn--joined {
-  background: var(--teal);
-  color: #ffffff;
-  border-color: var(--teal);
-}
-
-.action-row button.participation-btn--declined {
-  background: #fff5f5;
-  color: var(--rose);
-  border-color: var(--rose);
-}
-
-.manage-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 140px));
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  min-width: 0;
-}
-
-.manage-row > * {
   min-width: 0;
 }
 
@@ -1655,6 +1410,13 @@ dd {
   gap: 10px;
 }
 
+/* Eine Liste ohne Einträge belegt keinen Platz — daneben steht dann der .empty-state. */
+.device-list:empty,
+.invite-list:empty,
+.main-events-list:empty {
+  display: none;
+}
+
 .device-row,
 .invite-row {
   display: grid;
@@ -1737,7 +1499,6 @@ dd {
 
   .page-hero,
   .auth-layout,
-  .manager-board,
   .admin-panel {
     grid-template-columns: 1fr;
   }
@@ -1751,16 +1512,10 @@ dd {
     padding-top: 18px;
   }
 
-  .manager-board .event-form,
-  .manager-board .event-list,
   .admin-list,
   .admin-ops,
   .invite-panel {
     grid-column: 1;
-  }
-
-  .manager-board .event-form {
-    position: static;
   }
 
   .admin-list {
@@ -1770,15 +1525,6 @@ dd {
   h1 {
     font-size: 1.75rem;
   }
-
-  .manage-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .manage-row input {
-    grid-column: 1 / -1;
-  }
-
 }
 
 @media (max-width: 680px) {
@@ -1860,17 +1606,12 @@ dd {
 
   .event-stats,
   .form-grid,
-  .manage-row,
   .signal-list,
   .color-grid,
   .device-row,
   .invite-row,
   .admin-list-row,
   .hero-status {
-    grid-template-columns: 1fr;
-  }
-
-  .events-board .event-list {
     grid-template-columns: 1fr;
   }
 
@@ -2993,60 +2734,6 @@ dd {
   }
 }
 
-/* „Spielt gerade“ */
-.presence-list {
-  list-style: none;
-  margin: 0 0 16px;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.presence-game {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  background: var(--paper);
-}
-.presence-game-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.presence-players {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.presence-setup pre {
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-strong);
-}
-
-.game-accounts-list {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
-  margin: 6px 0 0;
-}
-.game-accounts-list > div {
-  display: contents;
-}
-.game-accounts-list dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.game-accounts-pending {
-  margin-bottom: 12px;
-}
-
 /* Anmeldung zum Event: Anmeldeschluss, Plätze und Übersicht für Manager */
 .main-event-deadline.closed {
   color: var(--color-danger, #b91c1c);
@@ -3055,7 +2742,6 @@ dd {
 .main-event-overview {
   margin-top: 0.5rem;
 }
-.main-event-registration summary,
 .main-event-overview summary {
   cursor: pointer;
 }
@@ -3188,9 +2874,6 @@ dd {
 .main-event-broadcast {
   margin-top: 0.5rem;
 }
-.main-event-broadcast summary {
-  cursor: pointer;
-}
 .main-event-broadcast form {
   margin-top: 0.5rem;
 }
@@ -3248,6 +2931,7 @@ dd {
   grid-template-columns: 220px minmax(0, 1fr);
   gap: clamp(20px, 3vw, 32px);
   align-items: start;
+  align-content: start;
 }
 
 .side-nav {
@@ -3364,6 +3048,20 @@ dd {
     color: var(--teal);
     font-weight: 800;
     text-decoration: none;
+  }
+
+  /*
+   * Profil/Login: anders als Admin nicht per Tippen zwischen Liste und Inhalt wechseln (B.neu-3) –
+   * sonst fehlt die Bestätigung „Aktuelle Anmeldung" direkt nach dem Login auf dem Handy, weil
+   * `#login` ohne Unterpfad als Index gilt und `.side-content` dann ausgeblendet wäre.
+   */
+  .page-login .side-layout:not(.side-layout--index) .side-nav,
+  .page-login .side-layout--index .side-content {
+    display: grid;
+  }
+
+  .page-login .side-back {
+    display: none;
   }
 }
 
@@ -3535,11 +3233,6 @@ button.data-table__sort.active {
 
 .data-table__actions button + button {
   margin-left: 6px;
-}
-
-.data-table__empty {
-  margin: 0;
-  padding: 16px;
 }
 
 /* Handy: jede Zeile als kompakte Karte mit Beschriftung pro Feld */
@@ -4104,6 +3797,7 @@ ul.device-list {
  *   genauso aus wie Knöpfe. In Listenzeilen (.device-actions) sind alle Knöpfe kompakt.
  * - Badges: .badge mit --ok, --warn, --danger für Zustände.
  * - Listenzeilen: .item-title (Name, Version, Badges), .item-sub (graue Zusatzzeile).
+ * - Reiterleiste: .tab-strip mit --filter als zweiter Ebene (siehe unten, HCI-274).
  */
 .button-link {
   display: inline-flex;
@@ -4204,6 +3898,175 @@ ul.device-list {
   font-size: 0.82rem;
 }
 
+/*
+ * Reiterleiste (HCI-274, Bauplan HCI-152 AP0): waagerechte Reihe anklickbarer Reiter, für
+ * Event-Extras (AP3–AP5) und künftige Seiten mit mehreren Unteransichten. Markup:
+ *   <div class="tab-strip" role="tablist" aria-label="…">
+ *     <button class="tab-strip__tab active" role="tab" aria-selected="true">
+ *       Verleihliste <span class="tab-strip__dot" aria-hidden="true"></span>
+ *     </button>
+ *     <button class="tab-strip__tab" role="tab" aria-selected="false">Kostenbeitrag</button>
+ *   </div>
+ * `.tab-strip__dot` markiert „hier ist etwas offen" (z. B. eine neue Verleihanfrage); die Farbe
+ * ist `var(--amber)`, keine neue Farbe. Ausgewählt wird entweder über die
+ * Klasse `.active` (wie .side-nav a.active) oder über `aria-selected="true"` erkannt, je danach,
+ * was die aufrufende Seite setzt. Variante `.tab-strip--filter` ist eine kleinere, zweite Leiste
+ * für Filterreiter unter der Hauptleiste (gleiche kompakte Höhe wie .device-actions button).
+ * `.tab-strip` rollt mit `overflow-x: auto` selbst; Reiter bekommen `flex: 0 0 auto`, damit sie
+ * nicht umbrechen. Geprüfte Vorfahren der Modulseite (.side-layout, .side-content,
+ * .page-card > section) haben bereits `minmax(0, 1fr)` bzw. `min-width: 0`, deshalb reicht
+ * `min-width: 0` hier auf dem Baustein selbst, ohne bestehende Klassen zu ändern.
+ */
+.tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.tab-strip__tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab-strip__tab:hover {
+  border-color: var(--teal);
+}
+
+.tab-strip__tab:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.25);
+  outline-offset: 2px;
+}
+
+.tab-strip__tab.active,
+.tab-strip__tab[aria-selected="true"] {
+  background: var(--ink);
+  color: #ffffff;
+  border-color: var(--ink);
+}
+
+.tab-strip__dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.tab-strip__tab.active .tab-strip__dot,
+.tab-strip__tab[aria-selected="true"] .tab-strip__dot {
+  background: #ffffff;
+}
+
+/* Filterreiter: zweite, kleinere Ebene unter der Hauptleiste, kompakte Höhe wie .device-actions. */
+.tab-strip--filter {
+  gap: 4px;
+}
+
+.tab-strip--filter .tab-strip__tab {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.92rem;
+}
+
+/*
+ * Auswahlzeile und Sammelleiste: eine Liste, in der mehrere Zeilen auf einmal bearbeitet werden.
+ * Markup:
+ *   <div class="bulk-bar"><strong>2 ausgewählt</strong> …Knöpfe…</div>
+ *   <ul class="device-list">
+ *     <li class="device-row device-row--selectable device-row--selected">
+ *       <label class="row-select"><input type="checkbox" aria-label="…" /></label>
+ *       <div>…Infos…</div>
+ *       <div class="device-actions">…</div>
+ *     </li>
+ *   </ul>
+ * Das Kästchen braucht einen eigenen Namen (`aria-label`), weil die Zeile kein Label trägt.
+ * Die `label`-Hülle ist nur Trefferfläche und bleibt ohne Text.
+ */
+.device-row--selectable {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+/*
+ * Trefferfläche des Kästchens: Das sichtbare Kästchen bleibt 22 px, die Hülle ist 44 px groß
+ * und ragt per negativem Außenmaß in die Polsterung der Zeile. Spaltenbreite und Zeilenhöhe
+ * bleiben dadurch unverändert, auf dem Handy trifft man die volle Zeilenhöhe.
+ */
+.device-row--selectable > .row-select {
+  display: grid;
+  grid-template-columns: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -11px;
+  gap: 0;
+  cursor: pointer;
+}
+
+.device-row--selectable > .row-select > input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Gewählte Zeile: gleiche Form, nur deutlich hervorgehoben. */
+.device-row--selected {
+  border-color: var(--teal);
+  background: var(--surface-strong);
+}
+
+/* Sammelleiste über der Liste: Anzahl links, Aktionen rechts. */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--teal);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.bulk-bar > strong {
+  margin-right: auto;
+}
+
+.bulk-bar button,
+.bulk-bar .button-link {
+  width: auto;
+}
+
+/* Handy: die Zeilenaktionen bekommen eine eigene Zeile unter den Infos, kein Überlauf. */
+@media (max-width: 760px) {
+  .device-row--selectable {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .device-row--selectable > .device-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Module einer Quelle: eigene Zeilen unter der Quelle, gleiche Form wie installierte Module */
 .module-source > .module-available,
 .module-source > .error,
@@ -4224,12 +4087,18 @@ ul.device-list {
   background: rgba(0, 0, 0, 0.07);
 }
 
-/* „Mehr“-Menü für seltene Aktionen in Listenzeilen */
+/*
+ * „Mehr“-Menü für seltene Aktionen in Listenzeilen. Technisch ein <details>, aber kein
+ * aufklappbarer Abschnitt: Der Griff ist ein Knopf. Die Kartenregeln für <details>
+ * (Trennlinie, fette Überschrift, „›“) nehmen `.more-menu` deshalb aus.
+ */
 .more-menu {
   position: relative;
 }
 
 .more-menu > summary {
+  /* `gap` trennt Beschriftung und „▾“; im Flex-Kasten fällt das Leerzeichen dazwischen weg. */
+  gap: 4px;
   list-style: none;
   min-height: 38px;
   padding: 0 14px;
@@ -4332,8 +4201,13 @@ legend {
  * dieselbe Karte wie Admin und Profil; Bausteine darin (für Module stabil, siehe SDK-README):
  *   .empty-state   Leerzustand
  *   details        aufklappbarer Abschnitt (Trennlinie, fette Überschrift, Pfeil)
+ *   .more-menu     „Mehr“-Knopf mit Aktionsliste (bleibt ein Knopf, kein Abschnitt)
  *   .device-list / .device-row / .item-title / .item-sub / .device-actions   Listenzeilen
+ *   .device-row--selectable / .device-row--selected   Zeile mit Auswahlkästchen
+ *   .row-select   44-px-Trefferfläche um das Auswahlkästchen einer Zeile
+ *   .bulk-bar   Sammelleiste über einer Liste („n ausgewählt" plus Aktionen)
  *   .badge(--ok|--warn|--danger), .button-link(.secondary), button(.secondary|.danger)
+ *   .tab-strip(--filter)   Reiterleiste für mehrere Unteransichten einer Modulseite
  */
 .page-card {
   display: grid;
@@ -4352,7 +4226,16 @@ legend {
   min-width: 0;
 }
 
+/*
+ * Leerzustand einer Liste, Tabelle oder Sammlung. Ersetzt die Zeilen, nicht die Karte drumherum:
+ * ein Leerzustand bekommt nie eine eigene Karte und nie eigenes Markup. Zwei Formen:
+ *   <p class="empty-state">Noch keine Invite-Codes.</p>
+ *   <div class="empty-state"><strong>Titel</strong><span>Was als Nächstes hilft.</span></div>
+ * Für ganze Seiten ohne Inhalt (Bereich abgeschaltet, keine Rechte) bleibt .access-panel zustaendig.
+ */
 .empty-state {
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding: 18px;
   border: 1px dashed var(--line);
@@ -4361,12 +4244,18 @@ legend {
   text-align: center;
 }
 
-.page-card details {
+.empty-state > strong {
+  color: var(--ink);
+}
+
+/* R5 (HCI-124): Hinter details steht nie eine Hauptaktion einer Seite, nur Zusatzinformation.
+   Die Hauptaktion ist die, die in der Spalte "Häufigste Aktion" von HCI-103 Abschnitt 2 steht. */
+.page-card details:not(.more-menu) {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 
-.page-card details > summary,
+.page-card details:not(.more-menu) > summary,
 details.collapsible > summary {
   display: flex;
   align-items: center;
@@ -4377,12 +4266,12 @@ details.collapsible > summary {
   list-style: none;
 }
 
-.page-card details > summary::-webkit-details-marker,
+.page-card details:not(.more-menu) > summary::-webkit-details-marker,
 details.collapsible > summary::-webkit-details-marker {
   display: none;
 }
 
-.page-card details > summary::before,
+.page-card details:not(.more-menu) > summary::before,
 details.collapsible > summary::before {
   content: "›";
   display: inline-block;
@@ -4393,12 +4282,12 @@ details.collapsible > summary::before {
   transition: transform 120ms ease;
 }
 
-.page-card details[open] > summary::before,
+.page-card details[open]:not(.more-menu) > summary::before,
 details.collapsible[open] > summary::before {
   transform: rotate(90deg);
 }
 
-.page-card details[open] > summary {
+.page-card details[open]:not(.more-menu) > summary {
   margin-bottom: 8px;
 }
 
@@ -4419,6 +4308,8 @@ details.collapsible[open] > summary::before {
   .page-card .action-row > .button-link {
     width: 100%;
   }
+}
+
 /* Admin › Module › <Modul>: Zugangsdaten (nur schreiben, Status anzeigen) */
 .module-secret {
   margin-bottom: 12px;
@@ -4438,4 +4329,45 @@ details.collapsible[open] > summary::before {
 .notice.module-secret-warning {
   background: #fff4d6;
   color: #8a5a00;
+}
+
+/* „Spiele“ (#games): Seite ohne Seitenkopf, Spieleauswahl als Kacheln, eingebettete Spiele füllen die Fläche */
+.page-shell--bare {
+  padding-top: clamp(12px, 2vw, 20px);
+}
+
+.module-page--bare {
+  min-width: 0;
+}
+
+.games-grid {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.games-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.games-tile:hover,
+.games-tile:focus-visible {
+  border-color: var(--ink);
+}
+
+.games-tile__icon {
+  width: 32px;
+  height: 32px;
 }

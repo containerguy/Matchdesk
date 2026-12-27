@@ -6,9 +6,17 @@ import { InfosPage } from "../components/InfosPage";
 import { LoginPage } from "../components/LoginPage";
 import { MainEventPrompt } from "../components/MainEventPrompt";
 import { MainEventsPanel } from "../components/MainEventsPanel";
-import { ModuleNotices, ModuleProfileSection } from "../modules/runtime";
+import {
+  ModuleMenuEntryPage,
+  ModuleNotices,
+  ModuleProfileSection,
+  moduleMenuEntries,
+  resolveModuleMenuEntry,
+  type ModuleMenuEntry
+} from "../modules/runtime";
 import { type ProfileSectionId, profileSectionIds } from "../components/LoginPanel";
 import { LoginRequired } from "./LoginRequired";
+import { useI18n } from "../i18n/I18nContext";
 import { NAV_ICONS } from "./icons";
 import type { AdminNavEntry, AdminNavGroup, AppModule, NavContext, NavPageRenderContext, SubnavEntry } from "./registry";
 import { hasPermission, hasPermissionAnywhere, isAdministrator } from "../permissions";
@@ -95,6 +103,43 @@ function firstSegment(subPath: string) {
 }
 
 /**
+ * Leerzustand der Sammelseite „Mitmachen". Eigene Komponente, weil `render` keine Hook-Umgebung
+ * ist und der Text aus dem Katalog kommt.
+ */
+function ModuleMenuEmpty() {
+  const { t } = useI18n();
+  return <p className="empty-state">{t("main.mitmachen.empty")}</p>;
+}
+
+/**
+ * Spieleauswahl unter „Spiele“ (`#games`): eine Kachel je Spiele-Eintrag eines Moduls. Mit nur einem
+ * Eintrag zeigt die Seite direkt dessen Modulseite (z. B. eine Spieleauswahl des Moduls selbst).
+ */
+function GamesIndex({ entries }: { entries: ModuleMenuEntry[] }) {
+  const { t } = useI18n();
+  if (entries.length === 0) return <p className="empty-state">{t("main.games.empty")}</p>;
+  return (
+    <section className="page-card games-index" aria-labelledby="games-index-title">
+      <h1 id="games-index-title">{t("main.route.games.title")}</h1>
+      <p className="muted">{t("main.games.pick")}</p>
+      <ul className="games-grid">
+        {entries.map(({ entry, slug }) => (
+          <li key={slug}>
+            <a className="games-tile" href={`#games/${slug}`}>
+              <svg className="games-tile__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d={entry.icon ?? NAV_ICONS.games} fill="currentColor" />
+              </svg>
+              <strong>{entry.label}</strong>
+              {entry.description ? <span className="muted">{entry.description}</span> : null}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
  * Baut die Kernseiten. `moduleAdminSections` sind die Admin-Unterpunkte aller Module, damit der
  * Adminbereich sie im Untermenü zeigen und rendern kann.
  */
@@ -156,6 +201,10 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
             <MainEventsPanel
               canManage={hasPermission(ctx.currentUser, "main_events.manage")}
               canManageEvent={(mainEventId) => hasPermission(ctx.currentUser, "main_events.manage", mainEventId)}
+              showInfosLink={ctx.settings.infosEnabled}
+              runtimeModules={ctx.runtimeModules}
+              currentUser={ctx.currentUser}
+              locale={ctx.locale}
             />
           ) : (
             <LoginRequired eyebrowKey="main.nav.mainEvents" />
@@ -185,6 +234,100 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
           ) : (
             <LoginRequired eyebrowKey="main.route.infos.eyebrow" />
           )
+      },
+      {
+        // Sammelseite für alle Modulseiten (Befund B4): das Hauptmenü bleibt unabhängig von der
+        // Zahl der Module. Alte Modul-Links `#m/<id>` leiten über den Alias `m` hierher weiter.
+        id: "mitmachen",
+        hash: "mitmachen",
+        aliases: ["m"],
+        order: 30,
+        label: (t) => t("main.nav.mitmachen"),
+        icon: NAV_ICONS.module,
+        inMenu: (ctx) => Boolean(ctx.currentUser) && moduleMenuEntries(ctx.runtimeModules ?? []).length > 0,
+        hero: (t) => ({
+          eyebrow: t("main.route.mitmachen.eyebrow"),
+          title: t("main.route.mitmachen.title"),
+          description: ""
+        }),
+        subnavLabel: (t) => t("main.mitmachen.subnav"),
+        subnav: (t, ctx) => {
+          if (!ctx.currentUser) {
+            return [];
+          }
+          const entries = moduleMenuEntries(ctx.runtimeModules ?? []);
+          const entriesPerModule = new Map<string, number>();
+          for (const { info } of entries) {
+            entriesPerModule.set(info.id, (entriesPerModule.get(info.id) ?? 0) + 1);
+          }
+          // Gruppenüberschrift nur, wenn ein Modul mehr als einen Menüeintrag beisteuert (sonst
+          // stünde der Modulname doppelt da, siehe `presence`/`pizza` mit je einem Eintrag).
+          return entries.map(({ info, entry, slug }) => ({
+            slug,
+            label: entry.label,
+            group: (entriesPerModule.get(info.id) ?? 0) > 1 ? info.name : undefined
+          }));
+        },
+        render: (ctx) => {
+          if (!ctx.currentUser) {
+            return <LoginRequired eyebrowKey="main.nav.mitmachen" />;
+          }
+          const infos = ctx.runtimeModules ?? [];
+          const entries = moduleMenuEntries(infos);
+          const resolved =
+            resolveModuleMenuEntry(infos, ctx.subPath) ?? (entries[0] ? { match: entries[0], innerSubPath: "" } : undefined);
+          if (!resolved) {
+            return <ModuleMenuEmpty />;
+          }
+          return (
+            <ModuleMenuEntryPage
+              info={resolved.match.info}
+              entry={resolved.match.entry}
+              locale={ctx.locale ?? "de"}
+              user={ctx.currentUser}
+              subPath={resolved.innerSubPath}
+            />
+          );
+        }
+      },
+      {
+        // Zweite feste Sammelseite neben „Mitmachen“: Spiele der Module (Manifest `section: "games"`).
+        // Ohne Seitenkopf, damit ein eingebettetes Spiel die Fläche bekommt.
+        id: "games",
+        hash: "games",
+        order: 35,
+        bare: true,
+        label: (t) => t("main.nav.games"),
+        icon: NAV_ICONS.games,
+        inMenu: (ctx) => Boolean(ctx.currentUser) && moduleMenuEntries(ctx.runtimeModules ?? [], "games").length > 0,
+        hero: (t) => ({
+          eyebrow: t("main.route.games.eyebrow"),
+          title: t("main.route.games.title"),
+          description: ""
+        }),
+        render: (ctx) => {
+          if (!ctx.currentUser) {
+            return <LoginRequired eyebrowKey="main.nav.games" />;
+          }
+          const infos = ctx.runtimeModules ?? [];
+          const entries = moduleMenuEntries(infos, "games");
+          const resolved =
+            resolveModuleMenuEntry(infos, ctx.subPath, "games") ??
+            (entries.length === 1 && !ctx.subPath ? { match: entries[0]!, innerSubPath: "" } : undefined);
+          if (!resolved) {
+            return <GamesIndex entries={entries} />;
+          }
+          return (
+            <ModuleMenuEntryPage
+              info={resolved.match.info}
+              entry={resolved.match.entry}
+              locale={ctx.locale ?? "de"}
+              user={ctx.currentUser}
+              subPath={resolved.innerSubPath}
+              bare
+            />
+          );
+        }
       },
       {
         id: "admin",
