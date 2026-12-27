@@ -7,6 +7,13 @@ import { getMainEvent, hiddenMainEventIds } from "./main-event-routes";
 import { getServerStatus } from "../integrations/amp/amp-status";
 import { readSettings } from "../settings";
 import { refreshEventStatuses } from "./event-routes";
+import type { ModuleManager } from "../modules/manager";
+
+type KioskModules = Pick<ModuleManager, "kioskPanels">;
+
+function kioskLocale(raw: unknown) {
+  return typeof raw === "string" && raw.startsWith("en") ? "en" : "de";
+}
 
 /** Phase 15 (D-14): Serverstatus für den Kiosk — nur diese sechs Felder, keine Geheimnisse. */
 function serializeKioskServer(bindingId: string | null) {
@@ -68,10 +75,10 @@ function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.
   };
 }
 
-export function createKioskRouter(context: DatabaseContext) {
+export function createKioskRouter(context: DatabaseContext, modules?: KioskModules) {
   const router = Router();
 
-  router.get("/events", (request, response) => {
+  router.get("/events", async (request, response) => {
     const settings = readSettings(context);
 
     if (!settings.kioskStreamEnabled) {
@@ -111,7 +118,11 @@ export function createKioskRouter(context: DatabaseContext) {
     const chosen = chosenId ? getMainEvent(context, chosenId) : undefined;
     if (chosen) {
       // Bewusst gewähltes Event: auch ein privates zeigen (die Adresse ist durch den Schlüssel geschützt).
+      const panels = modules
+        ? await modules.kioskPanels({ mainEventIds: [chosen.id], includeUnassigned: false, locale: kioskLocale(request.query.locale) })
+        : [];
       response.json({
+        modules: panels,
         mainEvent: { id: chosen.id, name: chosen.name, status: chosen.status },
         mainEvents: [{ id: chosen.id, name: chosen.name, status: chosen.status }],
         events: events
@@ -129,7 +140,15 @@ export function createKioskRouter(context: DatabaseContext) {
       .where(eq(mainEvents.status, "running"))
       .all()
       .filter((entry) => !hidden.has(entry.id));
+    const panels = modules
+      ? await modules.kioskPanels({
+          mainEventIds: running.map((entry) => entry.id),
+          includeUnassigned: true,
+          locale: kioskLocale(request.query.locale)
+        })
+      : [];
     response.json({
+      modules: panels,
       mainEvent: null,
       mainEvents: running,
       events: events

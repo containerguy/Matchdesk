@@ -36,7 +36,7 @@ import {
   type ModuleFetch
 } from "./source-fetch";
 import { PackageFormatError, readTarGz, type TarEntry } from "./tar";
-import { createModuleContext, type ModuleRuntimeHandles, type ModuleServerEntry } from "./module-context";
+import { createModuleContext, type ModuleKioskScope, type ModuleRuntimeHandles, type ModuleServerEntry } from "./module-context";
 import { decryptModuleSecret, encryptModuleSecret, moduleSecretKeyIsDefault } from "./secrets";
 
 export class ModuleError extends Error {
@@ -129,6 +129,26 @@ export const sourceInputSchema = z.object({
 export const sourceUpdateSchema = sourceInputSchema.partial();
 
 const PACKAGE_FILE = "package.tgz";
+/** Kiosk-Tafeln: höchstens so lange warten und so viele Bytes je Modul ausliefern. */
+const KIOSK_PROVIDER_TIMEOUT_MS = 2000;
+const KIOSK_PANEL_MAX_BYTES = 256 * 1024;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Zeitüberschreitung nach ${ms} ms`)), ms);
+    timer.unref?.();
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
 
 export function defaultModulesDir() {
   return readEnv("MODULES_DIR") ?? path.join(path.dirname(getDatabasePath()), "modules");
@@ -710,7 +730,8 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     const directory = versionDirectory(module.id, module.version);
     const router = express.Router();
     const handles: ModuleRuntimeHandles = { router, cleanups: [], timers: new Set() };
-    const runtime: Runtime = { ...handles, id: module.id, version: module.version, manifest: module.manifest, directory };
+    // Dasselbe Objekt wie handles: ctx.kiosk.provide setzt handles.kiosk erst während register().
+    const runtime: Runtime = Object.assign(handles, { id: module.id, version: module.version, manifest: module.manifest, directory });
     if (module.manifest.server) {
       const file = path.join(directory, module.manifest.server);
       // Eigene Adresse pro Start: Node hält geladene Module im Cache.
@@ -1122,6 +1143,53 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
       });
   }
 
+  /**
+   * Kiosk-Tafeln aktiver Module (Manifest `kiosk` und ctx.kiosk.provide). Fehler, zu große oder
+   * leere Antworten eines Moduls lassen nur dessen Tafel weg.
+   */
+  async function kioskPanels(scope: ModuleKioskScope) {
+    const panels: Array<{
+      id: string;
+      version: string;
+      name: string;
+      clientUrl: string | null;
+      i18n: { de: Record<string, string>; en: Record<string, string> };
+      data: unknown;
+    }> = [];
+    for (const runtime of [...runtimes.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+      const provider = runtime.kiosk;
+      if (!runtime.manifest.kiosk || !provider || !runtime.manifest.client) continue;
+      let data: unknown;
+      try {
+        data = await withTimeout(Promise.resolve(provider({ ...scope, mainEventIds: [...scope.mainEventIds] })), KIOSK_PROVIDER_TIMEOUT_MS);
+      } catch (error) {
+        console.error(`[Matchdesk] Kiosk-Tafel von Modul ${runtime.id} fehlgeschlagen`, error);
+        continue;
+      }
+      if (data === null || data === undefined) continue;
+      let size = 0;
+      try {
+        size = Buffer.byteLength(JSON.stringify(data), "utf8");
+      } catch (error) {
+        console.error(`[Matchdesk] Kiosk-Tafel von Modul ${runtime.id} ist kein JSON`, error);
+        continue;
+      }
+      if (size > KIOSK_PANEL_MAX_BYTES) {
+        console.warn(`[Matchdesk] Kiosk-Tafel von Modul ${runtime.id} zu groß (${size} Bytes), weggelassen`);
+        continue;
+      }
+      panels.push({
+        id: runtime.id,
+        version: runtime.version,
+        name: localize(runtime.manifest.name, scope.locale),
+        clientUrl: clientUrl(runtime.id, runtime.version, runtime.manifest),
+        i18n: { de: readCatalog(runtime, "de") ?? {}, en: readCatalog(runtime, "en") ?? {} },
+        data
+      });
+    }
+    return panels;
+  }
+
   /** Verteiler unter /api/m/<id>: leitet nur an laufende Module weiter. */
   function dispatch(request: Request, response: Response, next: NextFunction) {
     const id = request.params.moduleId as string;
@@ -1219,6 +1287,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     publicModules,
     dispatch,
     serveClientFile,
+    kioskPanels,
     isRunning: (id: string) => runtimes.has(id),
     moduleTablesForRestore
   };

@@ -357,3 +357,50 @@ export const MODULES_CHANGED_EVENT = "matchdesk:modules-changed";
 export function notifyModulesChanged() {
   window.dispatchEvent(new Event(MODULES_CHANGED_EVENT));
 }
+
+/**
+ * Kiosk-Tafeln aktiver Module (Manifest `kiosk`). Ohne Anmeldung: Daten kommen nur aus dem
+ * Kiosk-Endpunkt, Abstürze und Ladefehler blenden nur die Tafel aus.
+ */
+export function KioskModulePanels({
+  panels,
+  locale,
+  mainEvent
+}: {
+  panels: import("./types").KioskModulePanel[];
+  locale: string;
+  mainEvent: { id: string; name: string } | null;
+}) {
+  return (
+    <>
+      {panels
+        .filter((panel) => panel.clientUrl)
+        .map((panel) => {
+          const info: RuntimeModuleInfo = {
+            id: panel.id,
+            version: panel.version,
+            name: panel.name,
+            clientUrl: panel.clientUrl,
+            adminPage: false,
+            permissions: [],
+            menu: [],
+            i18n: panel.i18n
+          };
+          return (
+            <section key={panel.id} className="kiosk-module-panel" aria-label={panel.name}>
+              <ModuleSlot
+                info={info}
+                locale={locale}
+                quiet
+                pick={(definition) => definition.Kiosk as React.ComponentType<never> | undefined}
+                render={(Kiosk) => {
+                  const Component = Kiosk as unknown as React.ComponentType<import("./types").ModuleKioskProps>;
+                  return <Component data={panel.data} mainEvent={mainEvent} />;
+                }}
+              />
+            </section>
+          );
+        })}
+    </>
+  );
+}
