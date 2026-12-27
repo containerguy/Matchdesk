@@ -131,7 +131,7 @@ export type AmpIntegrationInstance = {
 };
 
 /** Wie der Verbinden-Knopf eines Gameservers verlinkt (Bindung, Phase 15; ut2004/factorio seit v0.14.0). */
-export type ConnectScheme = "steam" | "ut2004" | "factorio" | "minecraft" | "copy";
+export type ConnectScheme = "steam" | "ut2004" | "factorio" | "minecraft" | "bedrock" | "copy";
 
 /** Phase 15: Vorschlag aus GET /api/integrations/amp/bindings/suggestions (admin). */
 export type BindingSuggestion = {

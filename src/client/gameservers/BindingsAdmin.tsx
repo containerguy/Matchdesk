@@ -455,6 +455,7 @@ export function BindingsAdmin({ gameCatalog }: BindingsAdminProps) {
             <option value="ut2004">{t("admin.amp.bindings.scheme.ut2004")}</option>
             <option value="factorio">{t("admin.amp.bindings.scheme.factorio")}</option>
             <option value="minecraft">{t("admin.amp.bindings.scheme.minecraft")}</option>
+            <option value="bedrock">{t("admin.amp.bindings.scheme.bedrock")}</option>
             <option value="copy">{t("admin.amp.bindings.scheme.copy")}</option>
           </select>
         </label>

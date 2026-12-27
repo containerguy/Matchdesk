@@ -14,6 +14,18 @@ describe("commandSetForGame", () => {
     expect(commandSetForGame(game)?.key).toBe(key);
   });
 
+  it("nimmt für Bedrock die Bedrock-Befehle, obwohl AMP nur Minecraft meldet", () => {
+    expect(commandSetForGame("Minecraft", "bedrock")?.key).toBe("bedrock");
+    expect(commandSetForGame(null, "bedrock")?.key).toBe("bedrock");
+    expect(commandSetForGame("Minecraft Bedrock")?.key).toBe("bedrock");
+    expect(commandSetForGame("Minecraft", "minecraft")?.key).toBe("minecraft");
+    const commands = commandSetForGame("Minecraft", "bedrock")!.groups.flatMap((group) =>
+      group.presets.map((preset) => preset.command)
+    );
+    expect(commands).toContain("allowlist add <name>");
+    expect(commands.some((command) => command.startsWith("whitelist") || command === "save-all")).toBe(false);
+  });
+
   it("verwechselt CS2 und CS 1.6 nicht", () => {
     expect(commandSetForGame("Counter-Strike 2")?.key).not.toBe("cs16");
     expect(commandSetForGame("Counter-Strike 1.6")?.key).not.toBe("cs2");

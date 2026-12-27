@@ -84,6 +84,19 @@ describe("buildConnectAction", () => {
     });
   });
 
+  it("adds a Bedrock server via minecraft://?addExternalServer and omits the default port when copying", () => {
+    expect(buildConnectAction({ host: "mc.example", port: 19132, connectScheme: "bedrock" })).toEqual({
+      kind: "link",
+      href: "minecraft://?addExternalServer=mc.example%7Cmc.example:19132",
+      text: "mc.example",
+      hint: "bedrockAdd"
+    });
+    expect(buildConnectAction({ host: "mc.example", port: 19200, connectScheme: "bedrock" })).toMatchObject({
+      href: "minecraft://?addExternalServer=mc.example%7Cmc.example:19200",
+      text: "mc.example:19200"
+    });
+  });
+
   it("copies host:port for the generic scheme", () => {
     expect(buildConnectAction({ host: "retro.example", port: 7777, connectScheme: "copy" })).toEqual({
       kind: "copy",

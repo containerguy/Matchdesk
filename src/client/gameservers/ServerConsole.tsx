@@ -13,11 +13,13 @@ const MAX_LINES = 300;
 export function ServerConsole({
   bindingId,
   game = null,
-  host = ""
+  host = "",
+  connectScheme = null
 }: {
   bindingId: string;
   game?: string | null;
   host?: string;
+  connectScheme?: string | null;
 }) {
   const { t, locale } = useI18n();
   const [lines, setLines] = useState<ConsoleLine[]>([]);
@@ -26,7 +28,7 @@ export function ServerConsole({
   const [sending, setSending] = useState(false);
   const [presetNote, setPresetNote] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const commandSet = commandSetForGame(game);
+  const commandSet = commandSetForGame(game, connectScheme);
   const cursorRef = useRef(0);
   const outputRef = useRef<HTMLPreElement | null>(null);
   const stickToBottomRef = useRef(true);
