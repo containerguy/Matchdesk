@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppSettings, GameEvent } from "../types/core";
+import { voiceKindLabelKey } from "./VoiceChannel";
 import { ApiError, getErrorMessage } from "../errors/errors";
 import { useI18n } from "../i18n/I18nContext";
 import { useBrandIconSrc } from "../lib/BrandingContext";
@@ -336,6 +337,12 @@ export function KioskStreamPage({
         ) : (
           <p className="muted kiosk-event-missing">{t("events.conn.missing")}</p>
         )}
+        {event.voiceKind ? (
+          <p className="kiosk-event-voice">
+            <span aria-hidden="true">🎧 </span>
+            {t("voice.kiosk", { app: t(voiceKindLabelKey(event.voiceKind)) })}
+          </p>
+        ) : null}
       </article>
     );
   }

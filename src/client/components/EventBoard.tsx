@@ -7,6 +7,7 @@ import { useBrandIconSrc } from "../lib/BrandingContext";
 import { fromDatetimeLocal, toDatetimeLocal } from "../lib/event-format";
 import { useCompactTouchShell } from "../lib/useCompactTouchShell";
 import { EventCard } from "./EventCard";
+import { voiceKindLabelKey } from "./VoiceChannel";
 import { normalizeGameTitle } from "../../shared/game-title";
 import type { ServerAction } from "../gameservers/ServerPanel";
 import { publishServerStatus } from "../gameservers/server-status-bus";
@@ -55,7 +56,8 @@ export function EventBoard({
     startsAt: toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000).toISOString()),
     minPlayers: 2,
     maxPlayers: 8,
-    details: ""
+    details: "",
+    voiceUrl: ""
   });
   /** null = noch keine Wahl: mit Katalog standardmäßig „Aus Liste“, sonst Freitext */
   const [gameTitleSource, setGameTitleSource] = useState<"catalog" | "custom" | null>(null);
@@ -266,6 +268,7 @@ export function EventBoard({
               ? fromDatetimeLocal(eventDraft.startsAt)
               : undefined,
           details: eventDraft.details.trim() || undefined,
+          voiceUrl: eventDraft.voiceUrl.trim() || undefined,
           serverBindingId: matchedBinding ? (linkServer ? matchedBinding.id : null) : undefined,
           mainEventId: resolvedDraftMainEventId || null,
           notifyAll: resolvedDraftMainEventId === "" ? notifyAll : undefined
@@ -274,7 +277,8 @@ export function EventBoard({
       setEventDraft({
         ...eventDraft,
         gameTitle: "",
-        details: ""
+        details: "",
+        voiceUrl: ""
       });
       setLinkServer(true);
       setNotifyAll(false);
@@ -300,6 +304,22 @@ export function EventBoard({
       });
       await loadEvents();
       setMessage(t("events.msg.startSaved"));
+    } catch (caught) {
+      setError(getErrorMessage(caught, locale));
+    }
+  }
+
+  async function updateVoice(eventId: string, voiceUrl: string | null) {
+    setError("");
+    setMessage("");
+
+    try {
+      await requestJson<{ event: GameEvent }>(`/api/events/${eventId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ voiceUrl })
+      });
+      await loadEvents();
+      setMessage(t("voice.round.saved"));
     } catch (caught) {
       setError(getErrorMessage(caught, locale));
     }
@@ -572,6 +592,9 @@ export function EventBoard({
       : openMainEvents.some((entry) => entry.id === draftMainEventId)
         ? draftMainEventId
         : "";
+  /** 0042: Sprachkanal-Vorgabe des gewählten Events (Hinweis im Formular). */
+  const draftVoiceDefault =
+    openMainEvents.find((entry) => entry.id === resolvedDraftMainEventId)?.voiceKind ?? null;
 
   // Gameserver zum Spiel, sofern das gewählte Event ihn anbietet (ohne Auswahl am Event: alle).
   const offeredServerIds = openMainEvents.find((entry) => entry.id === resolvedDraftMainEventId)?.serverBindingIds;
@@ -756,6 +779,22 @@ export function EventBoard({
         </label>
       ) : null}
       <label>
+        {t("voice.input.label")}
+        <input
+          type="url"
+          inputMode="url"
+          maxLength={500}
+          value={eventDraft.voiceUrl}
+          placeholder={t("voice.input.placeholder")}
+          onChange={(ev) => setEventDraft({ ...eventDraft, voiceUrl: ev.target.value })}
+        />
+      </label>
+      <p className="muted">
+        {draftVoiceDefault
+          ? t("voice.input.helpInherit", { app: t(voiceKindLabelKey(draftVoiceDefault)) })
+          : t("voice.input.help")}
+      </p>
+      <label>
         {t("events.form.details")}
         <textarea
           rows={3}
@@ -790,6 +829,7 @@ export function EventBoard({
                   onJoin={() => setParticipation(event.id, "joined")}
                   onDecline={() => setParticipation(event.id, "declined")}
                   onUpdateStart={() => updateStart(event.id)}
+                  onUpdateVoice={(voiceUrl) => updateVoice(event.id, voiceUrl)}
                   onArchive={() => changeEventStatus(event.id, "archive")}
                   onCancel={() => changeEventStatus(event.id, "cancel")}
                   onSoftDelete={() => softDeleteEvent(event.id)}

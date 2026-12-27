@@ -7,7 +7,8 @@ import { enforceApiTokenWriteAccess } from "../auth/matchdesk-auth";
 import { tryWriteAuditLog, writeAuditLog } from "../audit-log";
 import type { DatabaseContext } from "../db/client";
 import { appSettings, gameEvents, participations, users } from "../db/schema";
-import { deriveEventStatus, eventInputSchema, shouldAutoArchive } from "../domain/events";
+import { deriveEventStatus, eventInputSchema, invalidInputCode, redactVoiceUrl, shouldAutoArchive, voiceUrlSchema } from "../domain/events";
+import { normalizeVoiceUrl, voiceChannelKind } from "../../shared/voice-channel";
 import { acceptsRounds, withMainEventLabel } from "../domain/main-events";
 import { findBindingForTitle, getBinding } from "../domain/gameservers/bindings";
 import { isServerOffered } from "../domain/gameservers/event-servers";
@@ -36,6 +37,8 @@ const updateEventSchema = z.object({
   minPlayers: z.number().int().min(1).max(256).optional(),
   maxPlayers: z.number().int().min(1).max(256).optional(),
   details: z.string().trim().max(4000).nullable().optional(),
+  /** 0042: eigener Sprachkanal; null oder "" = Vorgabe des Events. */
+  voiceUrl: voiceUrlSchema.nullable().optional(),
   serverBindingId: z.string().min(1).max(64).nullable().optional(),
   mainEventId: z.string().min(1).max(64).nullable().optional()
 });
@@ -128,6 +131,13 @@ function resolveMainEventId(
 
 function mainEventName(context: DatabaseContext, mainEventId: string | null | undefined) {
   return mainEventId ? (getMainEvent(context, mainEventId)?.name ?? null) : null;
+}
+
+/** 0042: Sprachkanal der Runde; ohne eigenen Link gilt die Vorgabe des Events. */
+function resolveVoiceChannel(context: DatabaseContext, event: typeof gameEvents.$inferSelect) {
+  const own = event.voiceUrl?.trim();
+  const url = own || (event.mainEventId ? getMainEvent(context, event.mainEventId)?.voiceUrl?.trim() : undefined);
+  return url ? { url, kind: voiceChannelKind(url), inherited: !own } : null;
 }
 
 /**
@@ -270,6 +280,9 @@ function serializeEvent(
     minPlayers: event.minPlayers,
     maxPlayers: event.maxPlayers,
     details: event.details,
+    /** 0042: eigener Link der Runde (null = keiner) und der wirksame Sprachkanal. */
+    voiceUrl: event.voiceUrl ?? null,
+    voiceChannel: resolveVoiceChannel(context, event),
     serverBindingId: event.serverBindingId ?? null,
     status: event.status,
     createdByUserId: event.createdByUserId,
@@ -343,7 +356,7 @@ export function createEventRouter(context: DatabaseContext) {
     const parsed = eventInputSchema.safeParse(request.body);
 
     if (!parsed.success) {
-      response.status(400).json({ error: "ungueltiges_event" });
+      response.status(400).json({ error: invalidInputCode(parsed.error, "ungueltiges_event") });
       return;
     }
 
@@ -393,6 +406,7 @@ export function createEventRouter(context: DatabaseContext) {
         minPlayers: parsed.data.minPlayers,
         maxPlayers: parsed.data.maxPlayers,
         details: parsed.data.details?.trim() ? parsed.data.details.trim() : null,
+        voiceUrl: normalizeVoiceUrl(parsed.data.voiceUrl),
         serverBindingId,
         status: deriveEventStatus({
           status: "open",
@@ -422,7 +436,8 @@ export function createEventRouter(context: DatabaseContext) {
         startMode: parsed.data.startMode,
         minPlayers: parsed.data.minPlayers,
         maxPlayers: parsed.data.maxPlayers,
-        mainEventId: mainEvent.mainEventId
+        mainEventId: mainEvent.mainEventId,
+        ...(parsed.data.voiceUrl?.trim() ? { voiceUrl: `[${voiceChannelKind(parsed.data.voiceUrl)}]` } : {})
       }
     });
     broadcastEventsChanged("event_created");
@@ -465,7 +480,7 @@ export function createEventRouter(context: DatabaseContext) {
     const parsed = updateEventSchema.safeParse(request.body);
 
     if (!parsed.success) {
-      response.status(400).json({ error: "ungueltiges_event" });
+      response.status(400).json({ error: invalidInputCode(parsed.error, "ungueltiges_event") });
       return;
     }
 
@@ -538,6 +553,7 @@ export function createEventRouter(context: DatabaseContext) {
             : parsed.data.details === null
               ? null
               : parsed.data.details.trim() || null,
+        voiceUrl: parsed.data.voiceUrl === undefined ? event.voiceUrl : normalizeVoiceUrl(parsed.data.voiceUrl),
         status: deriveEventStatus({
           status: event.status,
           startsAt: new Date(startsAt),
@@ -556,7 +572,7 @@ export function createEventRouter(context: DatabaseContext) {
       entityType: "event",
       entityId: event.id,
       summary: `${actor.username} hat ${event.gameTitle} aktualisiert.`,
-      metadata: parsed.data
+      metadata: redactVoiceUrl(parsed.data)
     });
     broadcastEventsChanged("event_updated");
     response.json({ event: updated ? serializeEvent(context, updated, actor.id) : undefined });

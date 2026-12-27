@@ -1,3 +1,4 @@
+import type { VoiceChannelKind } from "../../shared/voice-channel";
 import type { PermissionSummary } from "../permissions";
 import type { BrandMark } from "../../shared/brand-mark";
 import type { AppLocale } from "../../shared/locale";
@@ -322,6 +323,9 @@ export type MainEvent = {
   description: string | null;
   /** Infos zum Event (Markdown), zusätzlich zu den allgemeinen Infos. */
   infosMarkdown?: string | null;
+  /** 0042: Sprachkanal-Vorgabe für die Runden. */
+  voiceUrl?: string | null;
+  voiceKind?: VoiceChannelKind | null;
   /** Gameserver (Bindungs-IDs), die das Event anbietet; leer = alle. */
   serverBindingIds?: string[];
   status: "planned" | "running" | "ended";
@@ -379,6 +383,12 @@ export type GameEvent = {
   minPlayers: number;
   maxPlayers: number;
   details: string | null;
+  /** 0042: eigener Sprachkanal-Link der Runde (null = keiner, dann gilt die Vorgabe des Events). */
+  voiceUrl?: string | null;
+  /** 0042: wirksamer Sprachkanal (eigener Link oder Vorgabe des Events). */
+  voiceChannel?: { url: string; kind: VoiceChannelKind; inherited: boolean } | null;
+  /** 0042: nur im Kiosk – Programm ohne Link. */
+  voiceKind?: VoiceChannelKind | null;
   /** Phase 15: gebundene AMP-Instanz (null = keine). */
   serverBindingId: string | null;
   status: "open" | "ready" | "running" | "cancelled" | "archived";

@@ -1799,6 +1799,26 @@ dd {
   font-size: 0.95rem;
 }
 
+.kiosk-event-voice {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* 0042: Sprachkanal-Knopf in Rundenzeile und Details. */
+.voice-channel-link {
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.event-voice .event-conn-value {
+  white-space: normal;
+}
+
+.event-voice .voice-channel-editor {
+  margin-top: 8px;
+}
+
 /* ── COD4 Key Generator ────────────────────────────────── */
 .cod4-section {
   margin-top: 16px;

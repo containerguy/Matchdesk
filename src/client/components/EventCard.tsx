@@ -6,6 +6,7 @@ import { Cod4KeyGenerator } from "../cod4/Cod4KeyGenerator";
 import { isCod4Game } from "../cod4/isCod4Game";
 import { ServerPanel, type ServerPanelBinding } from "../gameservers/ServerPanel";
 import { MoreMenu } from "./MoreMenu";
+import { VoiceChannelEditor, VoiceChannelLink, voiceKindLabelKey } from "./VoiceChannel";
 import {
   capacityPercent,
   getEventStatusBadgeModifier,
@@ -33,6 +34,8 @@ interface EventCardProps {
   onArchive: () => void;
   onCancel: () => void;
   onSoftDelete: () => void;
+  /** 0042: eigenen Sprachkanal der Runde speichern (null = Vorgabe des Events). */
+  onUpdateVoice?: (voiceUrl: string | null) => void;
   /** Phase 15: gebundener Server (undefined = Modul aus oder Event ohne Bindung). */
   server?: ServerPanelBinding;
 }
@@ -61,6 +64,7 @@ export function EventCard({
   onArchive,
   onCancel,
   onSoftDelete,
+  onUpdateVoice,
   server
 }: EventCardProps) {
   const { t, locale } = useI18n();
@@ -168,6 +172,9 @@ export function EventCard({
             {participationLabel}
           </button>
         ) : null}
+        {isActive && event.voiceChannel ? (
+          <VoiceChannelLink url={event.voiceChannel.url} kind={event.voiceChannel.kind} />
+        ) : null}
         {canManage && isActive ? (
           <button type="button" className="secondary" onClick={onArchive}>
             {t("events.action.archive")}
@@ -227,6 +234,7 @@ export function EventCard({
             editedStartsAt={editedStartsAt}
             onEditedStartsAtChange={onEditedStartsAtChange}
             onUpdateStart={onUpdateStart}
+            onUpdateVoice={onUpdateVoice}
             server={server}
           />
         </div>
@@ -245,6 +253,7 @@ interface EventRowDetailsProps {
   editedStartsAt: string | undefined;
   onEditedStartsAtChange: (value: string) => void;
   onUpdateStart: () => void;
+  onUpdateVoice?: (voiceUrl: string | null) => void;
   server?: ServerPanelBinding;
 }
 
@@ -259,6 +268,7 @@ function EventRowDetails({
   editedStartsAt,
   onEditedStartsAtChange,
   onUpdateStart,
+  onUpdateVoice,
   server
 }: EventRowDetailsProps) {
   const startAbsolute = new Date(event.startsAt).toLocaleString(dateTag);
@@ -325,6 +335,35 @@ function EventRowDetails({
       ) : (
         <p className="muted event-join-hint">{t("events.conn.missing")}</p>
       )}
+      <div className="event-connection-details event-voice">
+        <div className="event-conn-line">
+          <span className="event-conn-label">{t("voice.label")}</span>
+          <span className="event-conn-value">
+            {event.voiceChannel ? (
+              <>
+                <VoiceChannelLink url={event.voiceChannel.url} kind={event.voiceChannel.kind} />
+                {event.voiceChannel.inherited ? <span className="muted"> · {t("voice.inherited")}</span> : null}
+              </>
+            ) : (
+              <span className="muted">{t("voice.none")}</span>
+            )}
+          </span>
+        </div>
+        {canManage && isActive && onUpdateVoice ? (
+          <VoiceChannelEditor
+            key={event.voiceUrl ?? ""}
+            initial={event.voiceUrl ?? ""}
+            label={t("voice.input.label")}
+            help={
+              event.voiceChannel?.inherited
+                ? t("voice.input.helpInherit", { app: t(voiceKindLabelKey(event.voiceChannel.kind)) })
+                : t("voice.input.help")
+            }
+            saveLabel={t("voice.round.save")}
+            onSave={onUpdateVoice}
+          />
+        ) : null}
+      </div>
       {server ? <ServerPanel {...server} /> : null}
       {isCod4Game(event.gameTitle) ? <Cod4KeyGenerator /> : null}
     </>

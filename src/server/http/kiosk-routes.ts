@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
+import { voiceChannelKind } from "../../shared/voice-channel";
 import type { DatabaseContext } from "../db/client";
 import { gameEvents, mainEvents, users } from "../db/schema";
 import { getMainEvent, hiddenMainEventIds } from "./main-event-routes";
@@ -41,6 +42,12 @@ function countJoined(context: DatabaseContext, eventId: string) {
   return row.count;
 }
 
+function kioskVoiceKind(context: DatabaseContext, event: typeof gameEvents.$inferSelect) {
+  const url =
+    event.voiceUrl?.trim() || (event.mainEventId ? getMainEvent(context, event.mainEventId)?.voiceUrl?.trim() : undefined);
+  return url ? voiceChannelKind(url) : null;
+}
+
 function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.$inferSelect) {
   const creator = context.db.select().from(users).where(eq(users.id, event.createdByUserId)).get();
   const joinedCount = countJoined(context, event.id);
@@ -53,6 +60,8 @@ function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.
     minPlayers: event.minPlayers,
     maxPlayers: event.maxPlayers,
     details: event.details,
+    /** 0042: nur das Programm, nie der Link – der Kiosk ist ohne Login erreichbar. */
+    voiceKind: kioskVoiceKind(context, event),
     status: event.status,
     createdByUserId: event.createdByUserId,
     createdByUsername: creator?.username ?? "unbekannt",
