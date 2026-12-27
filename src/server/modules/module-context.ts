@@ -86,10 +86,26 @@ export type ModuleMainEvent = {
 
 export type ModuleParticipantStatus = "joined" | "interested" | "waitlisted" | "declined";
 
+/**
+ * Was der Kiosk gerade zeigt. `mainEventIds` sind nur Events, die der Kiosk zeigen darf: das
+ * gewählte Event (auch privat, die Adresse ist per Schlüssel geschützt) oder alle laufenden
+ * öffentlichen Events. `includeUnassigned`: auch Inhalte ohne Event zeigen.
+ */
+export type ModuleKioskScope = {
+  mainEventIds: string[];
+  includeUnassigned: boolean;
+  locale: string;
+};
+
+/** Liefert die Daten der Kiosk-Tafel (JSON, höchstens 256 KB); `null` = nichts zu zeigen. */
+export type ModuleKioskProvider = (scope: ModuleKioskScope) => unknown;
+
 export type ModuleRuntimeHandles = {
   router: Router;
   cleanups: Array<() => unknown>;
   timers: Set<NodeJS.Timeout>;
+  /** Datenquelle der Kiosk-Tafel (Manifest `kiosk`), gesetzt über ctx.kiosk.provide. */
+  kiosk?: ModuleKioskProvider;
 };
 
 /**
@@ -154,6 +170,12 @@ export type ModuleContext = {
    */
   notifications: { registerChannel: (channel: ModuleNotificationChannel) => void };
   realtime: { broadcast: (event: string, data?: unknown) => void };
+  /**
+   * Kiosk-Tafel (nur mit Manifest `kiosk: true`). Der Kern ruft `provider` bei jeder Kiosk-Abfrage
+   * auf und reicht das Ergebnis an `Kiosk` aus client.mjs weiter. Die Anzeige ist ohne Anmeldung
+   * sichtbar: nur Daten der übergebenen Events liefern und nichts Vertrauliches.
+   */
+  kiosk: { provide: (provider: ModuleKioskProvider) => void };
   http: { fetch: typeof fetch };
   schedule: (intervalMs: number, task: () => unknown) => () => void;
   on: <K extends CoreEventName>(name: K, handler: (payload: CoreEventMap[K]) => unknown) => void;
@@ -286,6 +308,18 @@ export function createModuleContext(input: {
       }
     },
     realtime: { broadcast: (event, data) => broadcastModuleEvent(id, event, data) },
+    kiosk: {
+      provide: (provider) => {
+        if (!manifest.kiosk) {
+          throw new Error(`${prefix} Kiosk-Tafel braucht "kiosk": true im Manifest.`);
+        }
+        if (typeof provider !== "function") throw new Error(`${prefix} ctx.kiosk.provide erwartet eine Funktion.`);
+        handles.kiosk = provider;
+        handles.cleanups.push(() => {
+          if (handles.kiosk === provider) handles.kiosk = undefined;
+        });
+      }
+    },
     http: { fetch: (...args) => fetch(...args) },
     schedule: (intervalMs, task) => {
       const timer = setInterval(

@@ -75,6 +75,27 @@ export type ModuleEventNoticeProps = {
   permissions: string[];
 };
 
+/** Kiosk-Tafel eines Moduls, wie GET /api/kiosk/events sie unter `modules` liefert. */
+export type KioskModulePanel = {
+  id: string;
+  version: string;
+  name: string;
+  clientUrl: string | null;
+  i18n: { de: Record<string, string>; en: Record<string, string> };
+  /** Was das Modul über ctx.kiosk.provide geliefert hat. */
+  data: unknown;
+};
+
+/**
+ * Props der Kiosk-Tafel (Manifest `kiosk`). Der Kiosk läuft ohne Anmeldung: `host.api` hat dort
+ * keine Sitzung, alle Daten kommen über `data` (alle 30 Sekunden neu).
+ */
+export type ModuleKioskProps = {
+  data: unknown;
+  /** Gewähltes Event des Kiosks, sonst null (alle laufenden Events). */
+  mainEvent: { id: string; name: string } | null;
+};
+
 export type ModuleClientDefinition = {
   Page?: React.ComponentType<ModulePageProps>;
   Admin?: React.ComponentType<ModuleAdminProps>;
@@ -84,6 +105,8 @@ export type ModuleClientDefinition = {
   Notice?: React.ComponentType<ModuleNoticeProps>;
   /** Hinweiszeile in einer Event-Karte (Manifest `eventNotice`); rendert `null`, wenn nichts zu sagen ist. */
   EventNotice?: React.ComponentType<ModuleEventNoticeProps>;
+  /** Tafel im Kiosk (Manifest `kiosk`); rendert `null`, wenn nichts zu zeigen ist. */
+  Kiosk?: React.ComponentType<ModuleKioskProps>;
 };
 
 export type ModuleClientFactory = (host: ModuleClientHost) => ModuleClientDefinition;
