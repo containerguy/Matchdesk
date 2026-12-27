@@ -1,25 +1,33 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppSettings, GameEvent } from "../types/core";
+import { voiceKindLabelKey } from "./VoiceChannel";
 import { ApiError, getErrorMessage } from "../errors/errors";
 import { useI18n } from "../i18n/I18nContext";
 import { useBrandIconSrc } from "../lib/BrandingContext";
 import type { MessageKey } from "../i18n/catalog/index";
 import { pickAppDisplayName } from "../../shared/app-display-name";
+import { KioskModulePanels } from "../modules/runtime";
+import type { KioskModulePanel } from "../modules/types";
 
 const KIOSK_PRIMARY_VIEW_MS = 8000;
 const KIOSK_OVERFLOW_VIEW_MS = 5000;
 
 type KioskMainEvent = { id: string; name: string; status: string };
-type KioskData = { events: GameEvent[]; mainEvent: KioskMainEvent | null; mainEvents: KioskMainEvent[] };
+type KioskData = {
+  events: GameEvent[];
+  mainEvent: KioskMainEvent | null;
+  mainEvents: KioskMainEvent[];
+  modules: KioskModulePanel[];
+};
 
 /** `&event=<id>` in der Kiosk-Adresse zeigt nur dieses Event (sonst gilt die Einstellung). */
 function kioskEventParam() {
   return new URLSearchParams(window.location.search).get("event") ?? "";
 }
 
-async function fetchKioskEvents(id: string): Promise<KioskData> {
+async function fetchKioskEvents(id: string, locale: string): Promise<KioskData> {
   const event = kioskEventParam();
-  const params = new URLSearchParams(event ? { id, event } : { id });
+  const params = new URLSearchParams(event ? { id, event, locale } : { id, locale });
   const response = await fetch(`/api/kiosk/events?${params}`, {
     credentials: "omit",
     headers: { Accept: "application/json" }
@@ -29,6 +37,7 @@ async function fetchKioskEvents(id: string): Promise<KioskData> {
     events?: GameEvent[];
     mainEvent?: KioskMainEvent | null;
     mainEvents?: KioskMainEvent[];
+    modules?: KioskModulePanel[];
   };
   if (!response.ok) {
     throw new ApiError({
@@ -37,7 +46,12 @@ async function fetchKioskEvents(id: string): Promise<KioskData> {
       body
     });
   }
-  return { events: body.events ?? [], mainEvent: body.mainEvent ?? null, mainEvents: body.mainEvents ?? [] };
+  return {
+    events: body.events ?? [],
+    mainEvent: body.mainEvent ?? null,
+    mainEvents: body.mainEvents ?? [],
+    modules: Array.isArray(body.modules) ? body.modules : []
+  };
 }
 
 /** Runden nach Event: laufende Events in Server-Reihenfolge, zuletzt „ohne Event“. */
@@ -105,6 +119,7 @@ export function KioskStreamPage({
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [chosenMainEvent, setChosenMainEvent] = useState<KioskMainEvent | null>(null);
   const [runningMainEvents, setRunningMainEvents] = useState<KioskMainEvent[]>([]);
+  const [modulePanels, setModulePanels] = useState<KioskModulePanel[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [overflowPx, setOverflowPx] = useState(0);
@@ -133,6 +148,8 @@ export function KioskStreamPage({
   );
   const gameGroups = useMemo(() => groupEventsByGameTitle(events), [events]);
 
+  const contentCount = events.length + modulePanels.length;
+
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setPrefersReducedMotion(mq.matches);
@@ -151,14 +168,14 @@ export function KioskStreamPage({
   }, []);
 
   useLayoutEffect(() => {
-    if (loading || error || events.length === 0) {
+    if (loading || error || contentCount === 0) {
       return;
     }
     measureOverflow();
-  }, [error, events.length, gameGroups, loading, measureOverflow]);
+  }, [error, contentCount, gameGroups, loading, measureOverflow]);
 
   useEffect(() => {
-    if (loading || error || events.length === 0) {
+    if (loading || error || contentCount === 0) {
       return;
     }
     const viewport = boardViewportRef.current;
@@ -170,10 +187,10 @@ export function KioskStreamPage({
     ro.observe(viewport);
     ro.observe(content);
     return () => ro.disconnect();
-  }, [error, events.length, loading, measureOverflow]);
+  }, [error, contentCount, loading, measureOverflow]);
 
   useEffect(() => {
-    if (prefersReducedMotion || loading || error || events.length === 0 || overflowPx <= 1) {
+    if (prefersReducedMotion || loading || error || contentCount === 0 || overflowPx <= 1) {
       setScrollPhase("start");
       setInstantTransform(false);
       return;
@@ -218,7 +235,7 @@ export function KioskStreamPage({
         window.clearTimeout(overflowTimer);
       }
     };
-  }, [error, events.length, loading, overflowPx, prefersReducedMotion]);
+  }, [error, contentCount, loading, overflowPx, prefersReducedMotion]);
 
   function getEventStatusLabel(event: GameEvent) {
     if (
@@ -262,12 +279,14 @@ export function KioskStreamPage({
     }
     setError("");
     try {
-      const next = await fetchKioskEvents(streamId);
+      const next = await fetchKioskEvents(streamId, locale);
       setEvents(next.events);
+      setModulePanels(next.modules);
       setChosenMainEvent(next.mainEvent);
       setRunningMainEvents(next.mainEvents);
     } catch (caught) {
       setEvents([]);
+      setModulePanels([]);
       setError(getErrorMessage(caught, locale));
     } finally {
       setLoading(false);
@@ -336,6 +355,12 @@ export function KioskStreamPage({
         ) : (
           <p className="muted kiosk-event-missing">{t("events.conn.missing")}</p>
         )}
+        {event.voiceKind ? (
+          <p className="kiosk-event-voice">
+            <span aria-hidden="true">🎧 </span>
+            {t("voice.kiosk", { app: t(voiceKindLabelKey(event.voiceKind)) })}
+          </p>
+        ) : null}
       </article>
     );
   }
@@ -374,7 +399,8 @@ export function KioskStreamPage({
     );
   }
 
-  const showBoard = !loading && !error && events.length > 0;
+  const hasContent = events.length > 0 || modulePanels.length > 0;
+  const showBoard = !loading && !error && hasContent;
   const allowManualScroll = prefersReducedMotion && overflowPx > 1;
   const transformActive =
     !prefersReducedMotion && overflowPx > 1 && scrollPhase === "overflow" ? -overflowPx : 0;
@@ -401,7 +427,7 @@ export function KioskStreamPage({
         </p>
       ) : null}
 
-      {!loading && !error && events.length === 0 ? (
+      {!loading && !error && !hasContent ? (
         <p className="kiosk-stream-empty">{t("kiosk.empty")}</p>
       ) : null}
 
@@ -418,7 +444,7 @@ export function KioskStreamPage({
               transition: allowManualScroll || instantTransform ? "none" : "transform 0.75s ease-in-out"
             }}
           >
-            {eventGroups.length > 1 ? (
+            {events.length === 0 ? null : eventGroups.length > 1 ? (
               eventGroups.map((eventGroup) => (
                 <section key={eventGroup.key} className="kiosk-event-section" aria-label={eventGroup.name ?? t("kiosk.group.none")}>
                   <h2 className="kiosk-event-heading">{eventGroup.name ?? t("kiosk.group.none")}</h2>
@@ -428,6 +454,13 @@ export function KioskStreamPage({
             ) : (
               renderGameBoard(gameGroups)
             )}
+            {modulePanels.length > 0 ? (
+              <KioskModulePanels
+                panels={modulePanels}
+                locale={locale}
+                mainEvent={chosenMainEvent ? { id: chosenMainEvent.id, name: chosenMainEvent.name } : null}
+              />
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -1,12 +1,20 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
+import { voiceChannelKind } from "../../shared/voice-channel";
 import type { DatabaseContext } from "../db/client";
 import { gameEvents, mainEvents, users } from "../db/schema";
 import { getMainEvent, hiddenMainEventIds } from "./main-event-routes";
 import { getServerStatus } from "../integrations/amp/amp-status";
 import { readSettings } from "../settings";
 import { refreshEventStatuses } from "./event-routes";
+import type { ModuleManager } from "../modules/manager";
+
+type KioskModules = Pick<ModuleManager, "kioskPanels">;
+
+function kioskLocale(raw: unknown) {
+  return typeof raw === "string" && raw.startsWith("en") ? "en" : "de";
+}
 
 /** Phase 15 (D-14): Serverstatus für den Kiosk — nur diese sechs Felder, keine Geheimnisse. */
 function serializeKioskServer(bindingId: string | null) {
@@ -41,6 +49,12 @@ function countJoined(context: DatabaseContext, eventId: string) {
   return row.count;
 }
 
+function kioskVoiceKind(context: DatabaseContext, event: typeof gameEvents.$inferSelect) {
+  const url =
+    event.voiceUrl?.trim() || (event.mainEventId ? getMainEvent(context, event.mainEventId)?.voiceUrl?.trim() : undefined);
+  return url ? voiceChannelKind(url) : null;
+}
+
 function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.$inferSelect) {
   const creator = context.db.select().from(users).where(eq(users.id, event.createdByUserId)).get();
   const joinedCount = countJoined(context, event.id);
@@ -53,6 +67,8 @@ function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.
     minPlayers: event.minPlayers,
     maxPlayers: event.maxPlayers,
     details: event.details,
+    /** 0042: nur das Programm, nie der Link – der Kiosk ist ohne Login erreichbar. */
+    voiceKind: kioskVoiceKind(context, event),
     status: event.status,
     createdByUserId: event.createdByUserId,
     createdByUsername: creator?.username ?? "unbekannt",
@@ -68,10 +84,10 @@ function serializeKioskEvent(context: DatabaseContext, event: typeof gameEvents.
   };
 }
 
-export function createKioskRouter(context: DatabaseContext) {
+export function createKioskRouter(context: DatabaseContext, modules?: KioskModules) {
   const router = Router();
 
-  router.get("/events", (request, response) => {
+  router.get("/events", async (request, response) => {
     const settings = readSettings(context);
 
     if (!settings.kioskStreamEnabled) {
@@ -111,7 +127,11 @@ export function createKioskRouter(context: DatabaseContext) {
     const chosen = chosenId ? getMainEvent(context, chosenId) : undefined;
     if (chosen) {
       // Bewusst gewähltes Event: auch ein privates zeigen (die Adresse ist durch den Schlüssel geschützt).
+      const panels = modules
+        ? await modules.kioskPanels({ mainEventIds: [chosen.id], includeUnassigned: false, locale: kioskLocale(request.query.locale) })
+        : [];
       response.json({
+        modules: panels,
         mainEvent: { id: chosen.id, name: chosen.name, status: chosen.status },
         mainEvents: [{ id: chosen.id, name: chosen.name, status: chosen.status }],
         events: events
@@ -129,7 +149,15 @@ export function createKioskRouter(context: DatabaseContext) {
       .where(eq(mainEvents.status, "running"))
       .all()
       .filter((entry) => !hidden.has(entry.id));
+    const panels = modules
+      ? await modules.kioskPanels({
+          mainEventIds: running.map((entry) => entry.id),
+          includeUnassigned: true,
+          locale: kioskLocale(request.query.locale)
+        })
+      : [];
     response.json({
+      modules: panels,
       mainEvent: null,
       mainEvents: running,
       events: events

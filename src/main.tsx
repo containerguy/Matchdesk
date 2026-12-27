@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { rememberReturnAfterLogin } from "./client/navigation/return-after-login";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
@@ -428,6 +429,7 @@ function AppShell({
             href="#login"
             className={`profile-nav-trigger${activePage.id === "login" ? " active" : ""}`}
             aria-current={activePage.id === "login" ? "page" : undefined}
+            onClick={currentUser ? undefined : () => rememberReturnAfterLogin(window.location.hash)}
             aria-label={
               currentUser
                 ? t("main.profileNav.aria", { name: currentUser.username })

@@ -91,6 +91,11 @@ export const moduleManifestSchema = z
      * und überall, wo ein anderes Modul `host.GameNotices` einbettet (z. B. Spiel-Abstimmungen).
      */
     gameNotice: z.boolean().default(false),
+    /**
+     * Eigene Tafel im Kiosk (öffentliche Anzeige ohne Anmeldung), gerendert von `Kiosk` aus client.mjs.
+     * Die Daten liefert der Server über `ctx.kiosk.provide`; das Modul sieht den Kiosk-Schlüssel nie.
+     */
+    kiosk: z.boolean().default(false),
     /** Alle Tabellen des Moduls in FK-Reihenfolge (für Backup, Export und Deinstallation). */
     tables: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).default([]),
     /** Namen von Umgebungsvariablen (ohne MATCHDESK_-Präfix), die das Modul lesen darf. */

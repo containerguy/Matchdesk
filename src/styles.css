@@ -1799,6 +1799,26 @@ dd {
   font-size: 0.95rem;
 }
 
+.kiosk-event-voice {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* 0042: Sprachkanal-Knopf in Rundenzeile und Details. */
+.voice-channel-link {
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.event-voice .event-conn-value {
+  white-space: normal;
+}
+
+.event-voice .voice-channel-editor {
+  margin-top: 8px;
+}
+
 /* ── COD4 Key Generator ────────────────────────────────── */
 .cod4-section {
   margin-top: 16px;
@@ -3437,6 +3457,15 @@ button.side-panel__close {
 .kiosk-event-heading {
   margin: 0 0 clamp(10px, 1.4vw, 16px);
   font-size: clamp(1.3rem, 2.2vw, 2rem);
+}
+
+/* Kiosk-Tafeln von Modulen (Manifest `kiosk`) unter den Runden. */
+.kiosk-module-panel:empty {
+  display: none;
+}
+
+* + .kiosk-module-panel {
+  margin-top: clamp(20px, 3vw, 40px);
 }
 
 /* Speichern-Leiste in Einstellungsformularen: klebt bei ungespeicherten Änderungen unten. */

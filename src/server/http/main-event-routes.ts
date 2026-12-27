@@ -41,6 +41,8 @@ import {
   sendPushToUserIds
 } from "../push/push-service";
 import { broadcastEventsChanged } from "../realtime/event-bus";
+import { normalizeVoiceUrl, voiceChannelKind } from "../../shared/voice-channel";
+import { invalidInputCode, redactVoiceUrl } from "../domain/events";
 
 type MainEventRow = typeof mainEvents.$inferSelect;
 type Viewer = { id: string; role: UserRole };
@@ -320,6 +322,9 @@ function serializeMainEvent(context: DatabaseContext, event: MainEventRow, viewe
     name: event.name,
     description: event.description,
     infosMarkdown: event.infosMarkdown,
+    /** 0042: Sprachkanal-Vorgabe für die Runden (nur angemeldete Nutzer sehen diese Liste). */
+    voiceUrl: event.voiceUrl ?? null,
+    voiceKind: event.voiceUrl ? voiceChannelKind(event.voiceUrl) : null,
     /** 0037: angebotene Gameserver (Bindungs-IDs); leer = alle. */
     serverBindingIds: listEventServerIds(context, event.id),
     status: event.status,
@@ -425,7 +430,7 @@ export function createMainEventRouter(context: DatabaseContext) {
     const parsed = mainEventInputSchema.safeParse(request.body);
 
     if (!parsed.success) {
-      response.status(400).json({ error: "ungueltiges_hauptevent" });
+      response.status(400).json({ error: invalidInputCode(parsed.error, "ungueltiges_hauptevent") });
       return;
     }
 
@@ -438,6 +443,7 @@ export function createMainEventRouter(context: DatabaseContext) {
         name: parsed.data.name,
         description: normalizeText(parsed.data.description),
         infosMarkdown: normalizeMarkdown(parsed.data.infosMarkdown),
+        voiceUrl: normalizeVoiceUrl(parsed.data.voiceUrl),
         status: "planned",
         visibility: parsed.data.visibility ?? "public",
         plannedStartAt: parsed.data.plannedStartAt ?? null,
@@ -486,7 +492,7 @@ export function createMainEventRouter(context: DatabaseContext) {
     const parsed = mainEventUpdateSchema.safeParse(request.body);
 
     if (!parsed.success) {
-      response.status(400).json({ error: "ungueltiges_hauptevent" });
+      response.status(400).json({ error: invalidInputCode(parsed.error, "ungueltiges_hauptevent") });
       return;
     }
 
@@ -528,6 +534,7 @@ export function createMainEventRouter(context: DatabaseContext) {
             parsed.data.description === undefined ? event.description : normalizeText(parsed.data.description),
           infosMarkdown:
             parsed.data.infosMarkdown === undefined ? event.infosMarkdown : normalizeMarkdown(parsed.data.infosMarkdown),
+          voiceUrl: parsed.data.voiceUrl === undefined ? event.voiceUrl : normalizeVoiceUrl(parsed.data.voiceUrl),
           plannedStartAt,
           plannedEndAt,
           maxParticipants:
@@ -562,7 +569,7 @@ export function createMainEventRouter(context: DatabaseContext) {
       entityType: "main_event",
       entityId: event.id,
       summary: `${actor.username} hat das Event ${updated.name} aktualisiert.`,
-      metadata: parsed.data
+      metadata: redactVoiceUrl(parsed.data)
     });
     broadcastEventsChanged("main_event_updated");
     response.json({ mainEvent: serializeMainEvent(context, updated, actor) });

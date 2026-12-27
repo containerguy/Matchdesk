@@ -73,6 +73,8 @@ export const errorMessages: Record<string, string> = {
   event_voll: "Runde ist voll.",
   ungueltige_auswahl: "Die Auswahl ist ungültig. Bitte mindestens eine Runde wählen.",
   hauptevent_manager_erforderlich: "Events anlegen, starten und beenden können nur Manager und Admins.",
+  ungueltiger_sprachkanal:
+    "Der Sprachkanal-Link ist ungültig. Erlaubt sind https://-Links (z. B. Discord-Einladung) sowie discord://, ts3server:// und mumble://.",
   ungueltiges_hauptevent: "Eventdaten sind ungültig. Name angeben; das geplante Ende darf nicht vor dem Start liegen.",
   hauptevent_nicht_gefunden: "Dieses Event gibt es nicht mehr.",
   hauptevent_beendet: "Das Event ist beendet. Neue Runden und Änderungen sind nicht mehr möglich.",
@@ -196,6 +198,8 @@ export const errorMessagesEn: Record<string, string> = {
   event_voll: "Round is full.",
   ungueltige_auswahl: "The selection is invalid. Please pick at least one round.",
   hauptevent_manager_erforderlich: "Only managers and admins can create, start and end events.",
+  ungueltiger_sprachkanal:
+    "The voice channel link is invalid. Allowed are https:// links (e.g. a Discord invite) and discord://, ts3server:// and mumble://.",
   ungueltiges_hauptevent: "Event data is invalid. Enter a name; the planned end must not be before the start.",
   hauptevent_nicht_gefunden: "This event no longer exists.",
   hauptevent_beendet: "The event has ended. New rounds and changes are no longer possible.",
