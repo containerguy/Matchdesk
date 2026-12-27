@@ -16,6 +16,8 @@ export type RuntimeModuleInfo = {
   startNotice?: boolean;
   /** Zeigt `EventNotice` in jeder Event-Karte unter „Events". */
   eventNotice?: boolean;
+  /** Zeigt `GameNotice` bei jeder Runde und in `host.GameNotices` anderer Module. */
+  gameNotice?: boolean;
   permissions: string[];
   menu: Array<{
     path: string;
@@ -47,6 +49,18 @@ export type ModuleClientHost = {
   api: <T = unknown>(path: string, init?: RequestInit) => Promise<T>;
   /** Hört auf `ctx.realtime.broadcast(event, data)` des eigenen Server-Teils. */
   onRealtime: (event: string, handler: (data: unknown) => void) => () => void;
+  /**
+   * Hinweiszeilen anderer Module zu einem Spiel (Manifest `gameNotice`), z. B. „5 von 8 besitzen es“.
+   * Zum Einbetten in die eigene Oberfläche, etwa bei Spiel-Abstimmungen. Fehlt bei Kernen bis 0.24.
+   */
+  GameNotices?: React.ComponentType<ModuleGameNoticesProps>;
+};
+
+/** Props von `host.GameNotices`. */
+export type ModuleGameNoticesProps = {
+  gameTitle: string;
+  /** Event, auf das sich die Angabe bezieht (z. B. nur dessen Teilnehmer zählen); null = alle. */
+  mainEventId?: string | null;
 };
 
 export type ModulePageProps = {
@@ -72,6 +86,17 @@ export type ModuleEventNoticeProps = {
   user: User;
   mainEventId: string;
   myParticipation: MainEventParticipation | null;
+  permissions: string[];
+};
+
+export type ModuleGameNoticeProps = {
+  user: User;
+  gameTitle: string;
+  mainEventId: string | null;
+  /** Runde, wenn die Zeile in einer Runde steht; sonst null (z. B. in einer Abstimmung). */
+  gameEventId: string | null;
+  /** „Dabei“ in der Runde (null außerhalb von Runden). Ändert sich die Zahl, rendert der Slot neu. */
+  joinedCount: number | null;
   permissions: string[];
 };
 
@@ -105,6 +130,8 @@ export type ModuleClientDefinition = {
   Notice?: React.ComponentType<ModuleNoticeProps>;
   /** Hinweiszeile in einer Event-Karte (Manifest `eventNotice`); rendert `null`, wenn nichts zu sagen ist. */
   EventNotice?: React.ComponentType<ModuleEventNoticeProps>;
+  /** Hinweiszeile zu einem Spiel (Manifest `gameNotice`); rendert `null`, wenn nichts zu sagen ist. */
+  GameNotice?: React.ComponentType<ModuleGameNoticeProps>;
   /** Tafel im Kiosk (Manifest `kiosk`); rendert `null`, wenn nichts zu zeigen ist. */
   Kiosk?: React.ComponentType<ModuleKioskProps>;
 };

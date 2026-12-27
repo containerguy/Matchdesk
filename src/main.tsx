@@ -10,7 +10,7 @@ import { KioskStreamPage } from "./client/components/KioskStreamPage";
 import { MainEventSwitcher } from "./client/components/MainEventSwitcher";
 import { PendingDeletionScreen } from "./client/components/PendingDeletionScreen";
 import { appPages } from "./client/navigation/modules";
-import { useRuntimeModules } from "./client/modules/runtime";
+import { ModuleRuntimeProvider, useRuntimeModules } from "./client/modules/runtime";
 import {
   menuPages,
   resolvePage,
@@ -418,6 +418,7 @@ function AppShell({
 
   return (
     <BrandingProvider iconSrc={shellIconSrc}>
+    <ModuleRuntimeProvider modules={runtimeModules} user={currentUser} locale={locale}>
     <main className={`app-shell page-${activePage.id}${menu.length > 1 ? " app-shell--tabbar" : ""}`}>
       <header className="topbar" ref={topbarRef} aria-label={t("main.topbar.aria")}>
         <a className="brand" href={`#${menu[0]?.hash ?? "events"}`} aria-label={t("main.brand.aria")}>
@@ -540,6 +541,7 @@ function AppShell({
         </footer>
       ) : null}
     </main>
+    </ModuleRuntimeProvider>
     </BrandingProvider>
   );
 }

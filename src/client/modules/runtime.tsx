@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import * as ReactDOM from "react-dom";
 import { requestJson } from "../api/request";
 import type { User } from "../types/core";
@@ -7,6 +7,8 @@ import type {
   ModuleClientFactory,
   ModuleClientHost,
   ModuleEventNoticeProps,
+  ModuleGameNoticeProps,
+  ModuleGameNoticesProps,
   ModuleMenuSection,
   ModuleNoticeProps,
   ModulePageProps,
@@ -86,6 +88,10 @@ export function createHost(info: RuntimeModuleInfo, locale: string): ModuleClien
     },
     api: (path, init) => requestJson(`/api/m/${info.id}${path.startsWith("/") ? path : `/${path}`}`, init),
     onRealtime: (event, handler) => subscribe({ module: info.id, event, handler }),
+    GameNotices: function HostGameNotices({ gameTitle, mainEventId }: ModuleGameNoticesProps) {
+      // Das eigene Modul nicht in sich selbst einbetten.
+      return <ModuleGameNotices gameTitle={gameTitle} mainEventId={mainEventId ?? null} gameEventId={null} excludeModuleId={info.id} />;
+    },
   };
 }
 
@@ -237,6 +243,77 @@ export function ModuleEventNotices({
               const Component = EventNotice as unknown as React.ComponentType<ModuleEventNoticeProps>;
               return (
                 <Component user={user} mainEventId={mainEventId} myParticipation={myParticipation} permissions={info.permissions} />
+              );
+            }}
+          />
+        ))}
+    </>
+  );
+}
+
+// ---------- Spiel-Hinweise (Manifest `gameNotice`) ----------
+
+type ModuleRuntimeValue = { modules: RuntimeModuleInfo[]; user: User | null; locale: string };
+
+const ModuleRuntimeContext = createContext<ModuleRuntimeValue>({ modules: [], user: null, locale: "de" });
+/** Gesetzt innerhalb eines GameNotice-Slots: verschachtelte host.GameNotices rendern nichts (keine Endlosschleife). */
+const InsideGameNoticeContext = createContext(false);
+
+/**
+ * Aktive Module und angemeldeter Benutzer für Slots, die tief im Baum stecken (Runden, eingebettete
+ * `host.GameNotices` in Modulseiten), ohne sie durch jede Komponente zu reichen.
+ */
+export function ModuleRuntimeProvider({
+  modules,
+  user,
+  locale,
+  children
+}: ModuleRuntimeValue & { children: React.ReactNode }) {
+  const value = React.useMemo(() => ({ modules, user, locale }), [modules, user, locale]);
+  return <ModuleRuntimeContext.Provider value={value}>{children}</ModuleRuntimeContext.Provider>;
+}
+
+/** Hinweiszeilen aktiver Module zu einem Spiel, z. B. in jeder Runde („5 von 8 besitzen es“). */
+export function ModuleGameNotices({
+  gameTitle,
+  mainEventId,
+  gameEventId,
+  joinedCount = null,
+  excludeModuleId
+}: {
+  gameTitle: string;
+  mainEventId: string | null;
+  gameEventId: string | null;
+  joinedCount?: number | null;
+  excludeModuleId?: string;
+}) {
+  const { modules, user, locale } = useContext(ModuleRuntimeContext);
+  const nested = useContext(InsideGameNoticeContext);
+  if (nested || !user || !gameTitle.trim()) return null;
+  return (
+    <>
+      {modules
+        .filter((info) => info.gameNotice && info.clientUrl && info.id !== excludeModuleId)
+        .map((info) => (
+          <ModuleSlot
+            key={info.id}
+            info={info}
+            locale={locale}
+            quiet
+            pick={(definition) => definition.GameNotice as React.ComponentType<never> | undefined}
+            render={(GameNotice) => {
+              const Component = GameNotice as unknown as React.ComponentType<ModuleGameNoticeProps>;
+              return (
+                <InsideGameNoticeContext.Provider value>
+                  <Component
+                    user={user}
+                    gameTitle={gameTitle}
+                    mainEventId={mainEventId}
+                    gameEventId={gameEventId}
+                    joinedCount={joinedCount}
+                    permissions={info.permissions}
+                  />
+                </InsideGameNoticeContext.Provider>
               );
             }}
           />
