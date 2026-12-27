@@ -34,9 +34,9 @@ export const users = sqliteTable(
     currentMainEventId: text("current_main_event_id").references((): AnySQLiteColumn => mainEvents.id, {
       onDelete: "set null"
     }),
-    /** 0042: Benutzer hat die Löschung seines Kontos bestätigt (Konto ist bis dahin gesperrt). */
+    /** 0044: Benutzer hat die Löschung seines Kontos bestätigt (Konto ist bis dahin gesperrt). */
     deletionRequestedAt: text("deletion_requested_at"),
-    /** 0042: Zeitpunkt, ab dem die Daten endgültig entfernt werden (7 Tage nach Bestätigung). */
+    /** 0044: Zeitpunkt, ab dem die Daten endgültig entfernt werden (7 Tage nach Bestätigung). */
     deletionScheduledAt: text("deletion_scheduled_at"),
     deletedAt: text("deleted_at"),
     createdAt: text("created_at").notNull(),
@@ -139,7 +139,7 @@ export const emailChangeChallenges = sqliteTable(
   ]
 );
 
-/** 0042: Bestätigungscodes für das Löschen des eigenen Kontos (per Mail, 10 Minuten gültig). */
+/** 0044: Bestätigungscodes für das Löschen des eigenen Kontos (per Mail, 10 Minuten gültig). */
 export const accountDeletionChallenges = sqliteTable(
   "account_deletion_challenges",
   {
@@ -500,6 +500,64 @@ export const participations = sqliteTable(
     updatedAt: text("updated_at").notNull()
   },
   (table) => [uniqueIndex("participations_event_user_unique").on(table.eventId, table.userId)]
+);
+
+/** 0043: Teams-Auslosung je Runde (eine Auslosung je Runde, neu auslosen überschreibt). */
+export const roundTeamDraws = sqliteTable("round_team_draws", {
+  eventId: text("event_id")
+    .primaryKey()
+    .references(() => gameEvents.id, { onDelete: "cascade" }),
+  teamCount: integer("team_count").notNull(),
+  useSkill: integer("use_skill", { mode: "boolean" }).notNull().default(true),
+  drawnByUserId: text("drawn_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  drawnAt: text("drawn_at").notNull()
+});
+
+export const roundTeamMembers = sqliteTable(
+  "round_team_members",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => roundTeamDraws.eventId, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    teamIndex: integer("team_index").notNull()
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.userId] })]
+);
+
+/** 0043: Wunschpartner je Runde; zählen beim Auslosen nur gegenseitig. */
+export const roundTeamWishes = sqliteTable(
+  "round_team_wishes",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => gameEvents.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    partnerUserId: text("partner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull()
+  },
+  (table) => [primaryKey({ columns: [table.eventId, table.userId, table.partnerUserId] })]
+);
+
+/** 0043: Spielstärke 1–5 je Benutzer und Spiel, von Orgas gesetzt und nur für sie sichtbar. */
+export const playerSkills = sqliteTable(
+  "player_skills",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameTitleNorm: text("game_title_norm").notNull(),
+    skill: integer("skill").notNull(),
+    updatedByUserId: text("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: text("updated_at").notNull()
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.gameTitleNorm] })]
 );
 
 export const appSettings = sqliteTable("app_settings", {

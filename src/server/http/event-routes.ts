@@ -6,7 +6,7 @@ import { currentMainEventIdOf, requireUser } from "../auth/current-user";
 import { enforceApiTokenWriteAccess } from "../auth/matchdesk-auth";
 import { tryWriteAuditLog, writeAuditLog } from "../audit-log";
 import type { DatabaseContext } from "../db/client";
-import { appSettings, gameEvents, participations, users } from "../db/schema";
+import { appSettings, gameEvents, participations, roundTeamDraws, roundTeamMembers, roundTeamWishes, users } from "../db/schema";
 import { deriveEventStatus, eventInputSchema, shouldAutoArchive } from "../domain/events";
 import { acceptsRounds, withMainEventLabel } from "../domain/main-events";
 import { findBindingForTitle, getBinding } from "../domain/gameservers/bindings";
@@ -20,6 +20,7 @@ import {
   type PushPayload
 } from "../push/push-service";
 import { broadcastEventsChanged } from "../realtime/event-bus";
+import { registerRoundTeamRoutes } from "./round-team-routes";
 import {
   canSeeMainEvent,
   getMainEvent,
@@ -245,6 +246,26 @@ export function refreshEventStatuses(context: DatabaseContext) {
   return changed;
 }
 
+/** 0043: Sind Teams ausgelost, und in welchem Team (1-basiert) ist der angemeldete Betrachter? */
+function teamSummary(context: DatabaseContext, eventId: string, joinedUserId: string | undefined) {
+  const draw = context.db
+    .select({ teamCount: roundTeamDraws.teamCount })
+    .from(roundTeamDraws)
+    .where(eq(roundTeamDraws.eventId, eventId))
+    .get();
+  if (!draw) {
+    return { teamsDrawn: false, myTeam: null };
+  }
+  const member = joinedUserId
+    ? context.db
+        .select({ teamIndex: roundTeamMembers.teamIndex })
+        .from(roundTeamMembers)
+        .where(and(eq(roundTeamMembers.eventId, eventId), eq(roundTeamMembers.userId, joinedUserId)))
+        .get()
+    : undefined;
+  return { teamsDrawn: true, myTeam: member && member.teamIndex < draw.teamCount ? member.teamIndex + 1 : null };
+}
+
 function serializeEvent(
   context: DatabaseContext,
   event: typeof gameEvents.$inferSelect,
@@ -276,6 +297,7 @@ function serializeEvent(
     createdByUsername: creator?.username ?? "unbekannt",
     joinedCount,
     myParticipation: myParticipation?.status ?? null,
+    ...teamSummary(context, event.id, myParticipation?.status === "joined" ? currentUserId : undefined),
     cancelledAt: event.cancelledAt,
     archivedAt: event.archivedAt,
     createdAt: event.createdAt,
@@ -622,6 +644,18 @@ export function createEventRouter(context: DatabaseContext) {
         })
         .run();
 
+      if (parsed.data.status !== "joined") {
+        // 0043: Wer absagt, verliert Teamplatz und eigene Wunschpartner; kommt er zurück, steht er „ohne Team“.
+        context.db
+          .delete(roundTeamMembers)
+          .where(and(eq(roundTeamMembers.eventId, event.id), eq(roundTeamMembers.userId, actor.id)))
+          .run();
+        context.db
+          .delete(roundTeamWishes)
+          .where(and(eq(roundTeamWishes.eventId, event.id), eq(roundTeamWishes.userId, actor.id)))
+          .run();
+      }
+
       const previousStatus = event.status;
       const nextStatus = recalculateEventStatus(context, event);
       const updated = context.db.select().from(gameEvents).where(eq(gameEvents.id, event.id)).get();
@@ -963,6 +997,16 @@ export function createEventRouter(context: DatabaseContext) {
       vibrate: [120]
     });
     response.json({ event: updated ? serializeEvent(context, updated, actor.id) : undefined });
+  });
+
+  registerRoundTeamRoutes(router, context, {
+    isHiddenRound: (viewer, round) => isHiddenRound(context, viewer, round),
+    pushToRound: (round, payload) => {
+      void sendPushToEventParticipants(context, round.id, {
+        ...payload,
+        title: withMainEventLabel(payload.title, mainEventName(context, round.mainEventId))
+      });
+    }
   });
 
   return router;

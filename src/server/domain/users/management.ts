@@ -190,6 +190,7 @@ export function softDeleteUser(
   }
 
   // Wie beim Selbstlöschen: alle persönlichen Daten (auch der Module) entfernen, Platzhalter bleibt.
+  // Erfasst auch Teams, Wunschpartner und Spielstärken (0043) über deren Fremdschlüssel.
   purgeUserData(context, existing);
 
   tryWriteAuditLog(context, {
