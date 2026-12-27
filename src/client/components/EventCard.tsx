@@ -6,6 +6,7 @@ import { Cod4KeyGenerator } from "../cod4/Cod4KeyGenerator";
 import { isCod4Game } from "../cod4/isCod4Game";
 import { ServerPanel, type ServerPanelBinding } from "../gameservers/ServerPanel";
 import { MoreMenu } from "./MoreMenu";
+import { RoundTeams } from "./RoundTeams";
 import { VoiceChannelEditor, VoiceChannelLink, voiceKindLabelKey } from "./VoiceChannel";
 import {
   capacityPercent,
@@ -157,6 +158,11 @@ export function EventCard({
           <span className={`badge${badgeModifier ? ` ${badgeModifier}` : ""}`}>{statusLabel}</span>
           {isJoined ? <span className="badge badge--ok">{t("events.part.joined")}</span> : null}
           {isDeclined ? <span className="badge">{t("events.part.declined")}</span> : null}
+          {event.teamsDrawn ? (
+            <span className="badge">
+              {event.myTeam ? t("teams.badgeMine", { n: event.myTeam }) : t("teams.badge")}
+            </span>
+          ) : null}
         </p>
         <p className="item-sub">
           {formatStartRelative(event.startsAt)} ·{" "}
@@ -367,6 +373,7 @@ function EventRowDetails({
           />
         ) : null}
       </div>
+      <RoundTeams roundId={event.id} isActive={isActive} />
       {server ? <ServerPanel {...server} /> : null}
       {isCod4Game(event.gameTitle) ? <Cod4KeyGenerator /> : null}
     </>

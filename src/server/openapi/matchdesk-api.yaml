@@ -306,6 +306,74 @@ paths:
         "204":
           description: OK
 
+  /api/events/{id}/teams:
+    get:
+      tags: [events]
+      summary: Teams der Runde, Mitspieler und eigene Wunschpartner (Spielstärken nur für Orgas)
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: "{ roundTeams }"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Runde nicht gefunden
+    delete:
+      tags: [events]
+      summary: Teams auflösen (Orga der Runde)
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "204":
+          description: OK
+        "403":
+          description: Kein Orga der Runde
+
+  /api/events/{id}/teams/draw:
+    post:
+      tags: [events]
+      summary: Teams fair auslosen (Orga der Runde); Body teamCount 2–16, useSkill
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: "{ roundTeams }"
+        "403":
+          description: Kein Orga der Runde
+        "409":
+          description: Runde abgeschlossen oder zu wenige Spieler
+
+  /api/events/{id}/teams/members:
+    patch:
+      tags: [events]
+      summary: Spieler in ein anderes Team setzen (Orga der Runde); Body userId, teamIndex
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: "{ roundTeams }"
+
+  /api/events/{id}/teams/wishes:
+    put:
+      tags: [events]
+      summary: Eigene Wunschpartner setzen (höchstens 2, nur Mitspieler der Runde); Body partnerUserIds
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: "{ roundTeams }"
+
+  /api/events/{id}/teams/skills:
+    put:
+      tags: [events]
+      summary: Spielstärke 1–5 (oder null) eines Mitspielers für dieses Spiel setzen (Orga der Runde)
+      parameters:
+        - $ref: "#/components/parameters/EventId"
+      responses:
+        "200":
+          description: "{ roundTeams }"
+
   /api/main-events:
     get:
       tags: [main-events]
