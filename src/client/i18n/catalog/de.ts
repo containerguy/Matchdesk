@@ -941,7 +941,7 @@ export const deMessages = {
   "account.delete.lastAdmin": "Du bist der einzige Admin. Ernenne zuerst jemand anderen zum Admin, bevor du dein Konto löschst.",
   "account.pending.eyebrow": "Konto gesperrt",
   "account.pending.title": "Dein Konto wird gelöscht",
-  "account.pending.body": "Dein Konto ist gesperrt und wird am {date} endgültig gelöscht. Bis dahin kannst du die Löschung abbrechen und alles normal weiter nutzen.",
+  "account.pending.body": "Dein Konto ist gesperrt und wird am {date} endgültig gelöscht. Bis dahin kannst du die Löschung hier abbrechen, dann ist dein Konto wieder wie vorher nutzbar.",
   "account.pending.cancel": "Löschung abbrechen",
   "account.pending.cancelled": "Die Löschung ist abgebrochen. Dein Konto ist wieder aktiv.",
 } as const;

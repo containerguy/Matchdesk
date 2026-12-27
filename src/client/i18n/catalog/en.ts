@@ -942,7 +942,7 @@ export const enMessages: { [K in keyof typeof deMessages]: string } = {
   "account.delete.lastAdmin": "You are the only admin. Make someone else an admin before deleting your account.",
   "account.pending.eyebrow": "Account locked",
   "account.pending.title": "Your account is being deleted",
-  "account.pending.body": "Your account is locked and will be permanently deleted on {date}. Until then you can cancel the deletion and keep using everything as before.",
+  "account.pending.body": "Your account is locked and will be permanently deleted on {date}. Until then you can cancel the deletion here and your account works as before.",
   "account.pending.cancel": "Cancel deletion",
   "account.pending.cancelled": "Deletion cancelled. Your account is active again.",
 };

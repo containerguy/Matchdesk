@@ -71,9 +71,6 @@ export function AccountDataSection({
         </div>
       </div>
 
-      {message ? <p className="notice">{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
-
       <p className="muted">{t("account.export.help")}</p>
       <button type="button" className="secondary" onClick={exportData} disabled={busy}>
         {t("account.export.button")}
@@ -85,6 +82,9 @@ export function AccountDataSection({
       <button type="button" className="secondary danger" onClick={requestCode} disabled={busy}>
         {t("account.delete.requestCode")}
       </button>
+
+      {message ? <p className="notice" role="status">{message}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
 
       {codeSent ? (
         <form onSubmit={confirm} className="admin-form field-action-row">
@@ -100,7 +100,7 @@ export function AccountDataSection({
               required
             />
           </label>
-          <button type="submit" className="danger" disabled={busy}>
+          <button type="submit" className="secondary danger" disabled={busy}>
             {t("account.delete.confirm")}
           </button>
         </form>

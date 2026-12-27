@@ -314,3 +314,42 @@ test("gameserver: admin binds Minecraft, manager's event shows the server panel,
     await expect(playerPanel.getByRole("button", { name: action, exact: true })).toHaveCount(0);
   }
 });
+
+test("Konto: Daten herunterladen, Löschung bestätigen, gesperrt und abbrechen", async ({ page }) => {
+  await login(page, "hauptadmin");
+  await createUserAsAdmin(page, "loeschtest", "user");
+  await logout(page);
+
+  await login(page, "loeschtest");
+  const section = page.getByRole("region", { name: "Meine Daten" });
+  await expect(section).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Meine Daten herunterladen" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^matchdesk-meine-daten-\d{4}-\d{2}-\d{2}\.json$/);
+  const exported = JSON.parse(fs.readFileSync((await file.path())!, "utf8"));
+  expect(exported.account.username).toBe("loeschtest");
+
+  await section.getByRole("button", { name: "Code zum Löschen anfordern" }).click();
+  await expect(section.getByText("Wir haben dir einen Code geschickt.")).toBeVisible();
+  if (process.env.MATCHDESK_E2E_SHOTS) {
+    await page.screenshot({ path: path.join(process.env.MATCHDESK_E2E_SHOTS, "meine-daten.png"), fullPage: true });
+  }
+  await section.getByLabel("Bestätigungscode").fill("123456");
+  await section.getByRole("button", { name: "Konto endgültig löschen" }).click();
+
+  const pending = page.getByRole("region", { name: "Dein Konto wird gelöscht" });
+  await expect(pending).toBeVisible();
+  if (process.env.MATCHDESK_E2E_SHOTS) {
+    await page.screenshot({ path: path.join(process.env.MATCHDESK_E2E_SHOTS, "konto-gesperrt.png"), fullPage: true });
+  }
+  await page.reload();
+  await expect(pending).toBeVisible();
+
+  await pending.getByRole("button", { name: "Löschung abbrechen" }).click();
+  await expect(pending).toBeHidden();
+  await page.goto(`${baseUrl}/#login/konto`);
+  await expect(page.getByRole("region", { name: "Meine Daten" })).toBeVisible();
+  await logout(page);
+});
