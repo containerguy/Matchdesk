@@ -53,7 +53,7 @@ export async function sendPushToUser(
 
   const user = context.db.select().from(users).where(eq(users.id, userId)).get();
 
-  if (!user?.notificationsEnabled) {
+  if (!user?.notificationsEnabled || user.deletedAt || user.deletionScheduledAt) {
     return;
   }
 

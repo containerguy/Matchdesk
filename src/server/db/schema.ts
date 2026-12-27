@@ -34,6 +34,10 @@ export const users = sqliteTable(
     currentMainEventId: text("current_main_event_id").references((): AnySQLiteColumn => mainEvents.id, {
       onDelete: "set null"
     }),
+    /** 0044: Benutzer hat die Löschung seines Kontos bestätigt (Konto ist bis dahin gesperrt). */
+    deletionRequestedAt: text("deletion_requested_at"),
+    /** 0044: Zeitpunkt, ab dem die Daten endgültig entfernt werden (7 Tage nach Bestätigung). */
+    deletionScheduledAt: text("deletion_scheduled_at"),
     deletedAt: text("deleted_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull()
@@ -133,6 +137,23 @@ export const emailChangeChallenges = sqliteTable(
     index("email_change_challenges_expires_at_idx").on(table.expiresAt),
     index("email_change_challenges_new_email_idx").on(table.newEmail)
   ]
+);
+
+/** 0044: Bestätigungscodes für das Löschen des eigenen Kontos (per Mail, 10 Minuten gültig). */
+export const accountDeletionChallenges = sqliteTable(
+  "account_deletion_challenges",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    consumedAt: text("consumed_at"),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    createdAt: text("created_at").notNull()
+  },
+  (table) => [index("account_deletion_challenges_user_idx").on(table.userId, table.createdAt)]
 );
 
 export const rateLimitEntries = sqliteTable(

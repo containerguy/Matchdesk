@@ -1,18 +1,10 @@
-import { eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { tryWriteAuditLog } from "../../audit-log";
 import type { DatabaseContext } from "../../db/client";
-import {
-  devices,
-  participations,
-  playerSkills,
-  pushSubscriptions,
-  roundTeamMembers,
-  roundTeamWishes,
-  sessions,
-  users
-} from "../../db/schema";
+import { sessions, users } from "../../db/schema";
+import { purgeUserData } from "./account-data";
 import { ensureActiveIdentityAvailable, userRoleSchema } from "../users";
 import { readSettings } from "../../settings";
 import { fallbackPhoneNumber } from "./bulk-import";
@@ -197,51 +189,16 @@ export function softDeleteUser(
     return { ok: false, status: 409, error: "eigener_user_nicht_loeschbar" };
   }
 
-  const timestamp = nowIso();
-
-  context.sqlite.transaction(() => {
-    context.db.delete(participations).where(eq(participations.userId, existing.id)).run();
-    // 0043: Teamzuordnung, Wunschpartner und Spielstärken sind personenbezogen.
-    context.db.delete(roundTeamMembers).where(eq(roundTeamMembers.userId, existing.id)).run();
-    context.db
-      .delete(roundTeamWishes)
-      .where(or(eq(roundTeamWishes.userId, existing.id), eq(roundTeamWishes.partnerUserId, existing.id)))
-      .run();
-    context.db.delete(playerSkills).where(eq(playerSkills.userId, existing.id)).run();
-    context.db
-      .update(pushSubscriptions)
-      .set({ revokedAt: timestamp })
-      .where(eq(pushSubscriptions.userId, existing.id))
-      .run();
-    context.db
-      .update(sessions)
-      .set({ revokedAt: timestamp })
-      .where(eq(sessions.userId, existing.id))
-      .run();
-    // Device names are personal data; drop them with the account (sessions keep a NULL device_id).
-    context.db.delete(devices).where(eq(devices.userId, existing.id)).run();
-    context.db
-      .update(users)
-      .set({
-        phoneNumber: `deleted:${existing.id}`,
-        username: `deleted-${existing.id.slice(0, 8)}`,
-        email: `deleted-${existing.id}@deleted.matchdesk.local`,
-        role: "user",
-        notificationsEnabled: false,
-        deletedAt: timestamp,
-        updatedAt: timestamp
-      })
-      .where(eq(users.id, existing.id))
-      .run();
-  })();
+  // Wie beim Selbstlöschen: alle persönlichen Daten (auch der Module) entfernen, Platzhalter bleibt.
+  // Erfasst auch Teams, Wunschpartner und Spielstärken (0043) über deren Fremdschlüssel.
+  purgeUserData(context, existing);
 
   tryWriteAuditLog(context, {
     actor: admin,
     action: "user.delete",
     entityType: "user",
     entityId: existing.id,
-    summary: `${admin.username} hat User ${existing.username} gelöscht.`,
-    metadata: { username: existing.username, email: existing.email }
+    summary: `${admin.username} hat ein Benutzerkonto gelöscht.`
   });
 
   return { ok: true };

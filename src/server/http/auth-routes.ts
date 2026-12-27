@@ -61,6 +61,13 @@ import {
   verifyEmailChange
 } from "../domain/auth/profile";
 import { readEnv } from "../env";
+import {
+  accountDeletionConfirmSchema,
+  cancelAccountDeletion,
+  confirmAccountDeletion,
+  requestAccountDeletion
+} from "../domain/auth/account-deletion";
+import { buildAccountExport } from "../domain/users/account-data";
 
 const requestCodeSchema = z.object({
   /** Anmeldename oder Mailadresse; Groß-/Kleinschreibung ist egal. */
@@ -767,6 +774,96 @@ export function createAuthRouter(context: DatabaseContext) {
       response.status(result.status).json({ error: result.error });
       return;
     }
+    response.json({ user: selfUser(context, result.user) });
+  });
+
+  // Eigene Daten herunterladen (DSGVO Art. 15/20). Nur mit Sitzung, nicht per API-Token.
+  router.get("/account/export", (request, response) => {
+    const current = getCurrentSession(context, request);
+    if (!current) {
+      response.status(401).json({ error: "nicht_angemeldet" });
+      return;
+    }
+    const data = buildAccountExport(context, current.user);
+    tryWriteAuditLog(context, {
+      actor: current.user,
+      action: "user.data_export",
+      entityType: "user",
+      entityId: current.user.id,
+      summary: `${current.user.username} hat die eigenen Daten heruntergeladen.`
+    });
+    const day = data.exportedAt.slice(0, 10);
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("Content-Disposition", `attachment; filename="matchdesk-meine-daten-${day}.json"`);
+    response.type("application/json").send(JSON.stringify(data, null, 2));
+  });
+
+  // Konto löschen, Schritt 1: Bestätigungscode an die hinterlegte Mailadresse.
+  router.post("/account/delete/request", async (request, response) => {
+    const current = getCurrentSession(context, request);
+    if (!current) {
+      response.status(401).json({ error: "nicht_angemeldet" });
+      return;
+    }
+    const key = `user:${current.user.id}`;
+    const limit = checkRateLimit(context, { scope: "account_delete_request", key, sourceIp: request.ip });
+    if (!limit.ok) {
+      response.status(429).json({ error: limit.error, retryAfterSeconds: limit.retryAfterSeconds });
+      return;
+    }
+    recordRateLimitFailure(context, { scope: "account_delete_request", key });
+    const result = await requestAccountDeletion(context, current, {
+      acceptLanguage: request.get("accept-language")
+    });
+    if (!result.ok) {
+      response.status(result.status).json({ error: result.error });
+      return;
+    }
+    response.status(202).json({ ok: true });
+  });
+
+  // Schritt 2: Code bestätigen → Konto gesperrt, endgültige Löschung nach 7 Tagen.
+  router.post("/account/delete/confirm", (request, response) => {
+    const current = getCurrentSession(context, request);
+    if (!current) {
+      response.status(401).json({ error: "nicht_angemeldet" });
+      return;
+    }
+    const parsed = accountDeletionConfirmSchema.safeParse(request.body);
+    if (!parsed.success) {
+      response.status(400).json({ error: "ungueltiger_code" });
+      return;
+    }
+    const key = `user:${current.user.id}`;
+    const limit = checkRateLimit(context, { scope: "account_delete_verify", key, sourceIp: request.ip });
+    if (!limit.ok) {
+      response.status(429).json({ error: limit.error, retryAfterSeconds: limit.retryAfterSeconds });
+      return;
+    }
+    const result = confirmAccountDeletion(context, current, parsed.data.code);
+    if (!result.ok) {
+      if (result.status === 401) {
+        recordRateLimitFailure(context, { scope: "account_delete_verify", key });
+      }
+      response.status(result.status).json({ error: result.error });
+      return;
+    }
+    broadcastEventsChanged("user_deletion_scheduled");
+    response.json({ user: selfUser(context, result.user) });
+  });
+
+  router.post("/account/delete/cancel", (request, response) => {
+    const current = getCurrentSession(context, request);
+    if (!current) {
+      response.status(401).json({ error: "nicht_angemeldet" });
+      return;
+    }
+    const result = cancelAccountDeletion(context, current);
+    if (!result.ok) {
+      response.status(result.status).json({ error: result.error });
+      return;
+    }
+    broadcastEventsChanged("user_deletion_cancelled");
     response.json({ user: selfUser(context, result.user) });
   });
 

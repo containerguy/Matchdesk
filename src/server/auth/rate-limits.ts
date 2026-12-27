@@ -9,7 +9,9 @@ export type RateLimitScope =
   | "login_verify"
   | "invite_register"
   | "pair_token_create"
-  | "amp_control";
+  | "amp_control"
+  | "account_delete_request"
+  | "account_delete_verify";
  
 type ScopeConfig = {
   windowSeconds: number;
@@ -45,6 +47,10 @@ function getScopeConfig(scope: RateLimitScope): ScopeConfig {
       return { windowSeconds: 30 * 60, maxAttempts: 10, blockSeconds: 30 * 60 };
     case "pair_token_create":
       return { windowSeconds: 10 * 60, maxAttempts: 5, blockSeconds: 15 * 60 };
+    case "account_delete_request":
+      return { windowSeconds: 10 * 60, maxAttempts: 3, blockSeconds: 30 * 60 };
+    case "account_delete_verify":
+      return { windowSeconds: 10 * 60, maxAttempts: 5, blockSeconds: 30 * 60 };
     case "amp_control":
       // Phase 15: Start/Stop/Konsolenbefehle pro User — Klick-Spam abfangen, Orga nicht ausbremsen
       return { windowSeconds: 60, maxAttempts: 20, blockSeconds: 5 * 60 };

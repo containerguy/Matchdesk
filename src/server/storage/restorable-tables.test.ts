@@ -31,6 +31,7 @@ describe("restorable tables", () => {
       "module_sources",
       "modules",
       "email_change_challenges",
+      "account_deletion_challenges",
       // Pizza ist seit 0.17 ein Modul: seine Tabellen stellt der Restore über das Modul-Manifest her.
       "pizza_menu_categories",
       "pizza_menu_items",

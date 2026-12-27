@@ -8,6 +8,7 @@ import { requestJson } from "./client/api/request";
 import { clearCsrfToken, primeCsrfToken } from "./client/api/csrf";
 import { KioskStreamPage } from "./client/components/KioskStreamPage";
 import { MainEventSwitcher } from "./client/components/MainEventSwitcher";
+import { PendingDeletionScreen } from "./client/components/PendingDeletionScreen";
 import { appPages } from "./client/navigation/modules";
 import { useRuntimeModules } from "./client/modules/runtime";
 import {
@@ -333,7 +334,8 @@ function AppShell({
   }, []);
 
   const { locale } = useI18n();
-  const runtimeModules = useRuntimeModules(currentUser, locale);
+  // Gesperrtes Konto (Löschung vorgemerkt): keine Module laden, der Server lehnt sie ohnehin ab.
+  const runtimeModules = useRuntimeModules(currentUser?.deletionScheduledAt ? null : currentUser, locale);
   const navContext: NavContext = useMemo(
     () => ({ currentUser, settings: appSettings, runtimeModules, locale }),
     [currentUser, appSettings, runtimeModules, locale]
@@ -382,6 +384,18 @@ function AppShell({
     return (
       <BrandingProvider iconSrc={shellIconSrc}>
         <KioskStreamPage appSettings={appSettings} streamId={streamId} />
+      </BrandingProvider>
+    );
+  }
+
+  if (currentUser?.deletionScheduledAt) {
+    return (
+      <BrandingProvider iconSrc={shellIconSrc}>
+        <PendingDeletionScreen
+          currentUser={currentUser}
+          onUserUpdated={setCurrentUser}
+          onLoggedOut={() => setCurrentUser(null)}
+        />
       </BrandingProvider>
     );
   }
