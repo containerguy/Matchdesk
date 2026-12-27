@@ -1106,6 +1106,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
             : null,
           startNotice: manifest.startNotice,
           eventNotice: manifest.eventNotice,
+          gameNotice: manifest.gameNotice,
           permissions,
           menu: manifest.menu
             .filter((entry) => !entry.permission || permissions.includes(entry.permission))

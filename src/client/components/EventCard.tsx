@@ -6,6 +6,7 @@ import { Cod4KeyGenerator } from "../cod4/Cod4KeyGenerator";
 import { isCod4Game } from "../cod4/isCod4Game";
 import { ServerPanel, type ServerPanelBinding } from "../gameservers/ServerPanel";
 import { MoreMenu } from "./MoreMenu";
+import { ModuleGameNotices } from "../modules/runtime";
 import {
   capacityPercent,
   getEventStatusBadgeModifier,
@@ -156,6 +157,14 @@ export function EventCard({
           {t("events.capacity.players", { joined: event.joinedCount, max: event.maxPlayers })} ·{" "}
           {t("events.organizer")} {event.createdByUsername}
         </p>
+        {isActive ? (
+          <ModuleGameNotices
+            gameTitle={event.gameTitle}
+            mainEventId={event.mainEventId ?? null}
+            gameEventId={event.id}
+            joinedCount={event.joinedCount}
+          />
+        ) : null}
       </div>
       <div className="device-actions">
         {isActive ? (
