@@ -1,9 +1,18 @@
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { tryWriteAuditLog } from "../../audit-log";
 import type { DatabaseContext } from "../../db/client";
-import { devices, participations, pushSubscriptions, sessions, users } from "../../db/schema";
+import {
+  devices,
+  participations,
+  playerSkills,
+  pushSubscriptions,
+  roundTeamMembers,
+  roundTeamWishes,
+  sessions,
+  users
+} from "../../db/schema";
 import { ensureActiveIdentityAvailable, userRoleSchema } from "../users";
 import { readSettings } from "../../settings";
 import { fallbackPhoneNumber } from "./bulk-import";
@@ -192,6 +201,13 @@ export function softDeleteUser(
 
   context.sqlite.transaction(() => {
     context.db.delete(participations).where(eq(participations.userId, existing.id)).run();
+    // 0043: Teamzuordnung, Wunschpartner und Spielstärken sind personenbezogen.
+    context.db.delete(roundTeamMembers).where(eq(roundTeamMembers.userId, existing.id)).run();
+    context.db
+      .delete(roundTeamWishes)
+      .where(or(eq(roundTeamWishes.userId, existing.id), eq(roundTeamWishes.partnerUserId, existing.id)))
+      .run();
+    context.db.delete(playerSkills).where(eq(playerSkills.userId, existing.id)).run();
     context.db
       .update(pushSubscriptions)
       .set({ revokedAt: timestamp })

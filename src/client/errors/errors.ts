@@ -1,6 +1,14 @@
 import type { AppLocale } from "../../shared/locale";
 
 export const errorMessages: Record<string, string> = {
+  ungueltige_teams: "Die Team-Angaben sind ungültig.",
+  zu_wenige_spieler: "Für so viele Teams sind zu wenige Spieler angemeldet.",
+  teams_nicht_ausgelost: "Die Teams wurden noch nicht ausgelost.",
+  spieler_nicht_dabei: "Dieser Spieler ist in der Runde nicht (mehr) dabei.",
+  ungueltige_wunschpartner: "Wunschpartner: höchstens zwei, und nur Mitspieler dieser Runde.",
+  ungueltige_spielstaerke: "Die Spielstärke muss zwischen 1 und 5 liegen.",
+  nicht_dabei: "Wunschpartner kannst du erst wählen, wenn du dabei bist.",
+  event_abgeschlossen: "Die Runde ist abgeschlossen.",
   admin_erforderlich: "Adminrechte erforderlich.",
   manager_erforderlich:
     "Zum Anlegen von Runden fehlt dir das Recht (global oder für dieses Event).",
@@ -118,6 +126,14 @@ export const errorMessages: Record<string, string> = {
 };
 
 export const errorMessagesEn: Record<string, string> = {
+  ungueltige_teams: "The team settings are invalid.",
+  zu_wenige_spieler: "Not enough players have joined for that many teams.",
+  teams_nicht_ausgelost: "Teams have not been drawn yet.",
+  spieler_nicht_dabei: "This player is no longer in the match.",
+  ungueltige_wunschpartner: "Preferred teammates: up to two, and only players of this match.",
+  ungueltige_spielstaerke: "Skill must be between 1 and 5.",
+  nicht_dabei: "Join the match before picking preferred teammates.",
+  event_abgeschlossen: "This match is closed.",
   admin_erforderlich: "Admin rights required.",
   manager_erforderlich: "You lack the permission to create rounds (globally or for this event).",
   backup_fehlgeschlagen: "Backup could not be created. Check S3 configuration and logs.",
