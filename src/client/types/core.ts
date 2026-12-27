@@ -17,6 +17,8 @@ export type User = {
   /** Explizite UI-Sprache; fehlt → Browser + Admin-Fallback */
   locale?: AppLocale | null;
   deletedAt?: string | null;
+  /** Löschung bestätigt: Konto gesperrt, endgültig gelöscht ab diesem Zeitpunkt. */
+  deletionScheduledAt?: string | null;
   /** Nur in der Admin-Userliste: über welches Event (Einladungscode pro Event) registriert. */
   registeredViaMainEventId?: string | null;
   registeredViaMainEventName?: string | null;

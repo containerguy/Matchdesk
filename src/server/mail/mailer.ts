@@ -208,7 +208,8 @@ function createSmtpTransport() {
 const CONSOLE_LABEL: Record<SystemMailKind, string> = {
   login_code: "Login code",
   registration_code: "Login code",
-  email_change_code: "Email change code"
+  email_change_code: "Email change code",
+  account_deletion_code: "Account deletion code"
 };
 
 async function sendSystemMail(context: DatabaseContext | null, kind: SystemMailKind, input: SendCodeInput) {
@@ -232,6 +233,10 @@ export async function sendLoginCode(
 
 export async function sendEmailChangeCode(context: DatabaseContext | null, input: SendCodeInput) {
   await sendSystemMail(context, "email_change_code", input);
+}
+
+export async function sendAccountDeletionCode(context: DatabaseContext | null, input: SendCodeInput) {
+  await sendSystemMail(context, "account_deletion_code", input);
 }
 
 /** Event-Info (Rundnachricht, Erinnerung) an einen Benutzer. */

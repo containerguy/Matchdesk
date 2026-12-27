@@ -14,6 +14,7 @@ import { getErrorMessage } from "../errors/errors";
 import { useI18n } from "../i18n/I18nContext";
 import type { MessageKey } from "../i18n/catalog/index";
 import { browserLanguageToLocale } from "../../shared/locale";
+import { AccountDataSection } from "./AccountDataSection";
 import { ApiTokensSection } from "./ApiTokensSection";
 import { DevicePairingSection } from "./DevicePairingSection";
 import { LoginStep } from "./LoginStep";
@@ -645,6 +646,7 @@ export function LoginPanel({
             onRequestEmailChange={requestEmailChange}
             onVerifyEmailChange={verifyEmailChange}
           />
+          <AccountDataSection currentUser={currentUser} onUserUpdated={onUserUpdated} />
           </>
         ) : null}
         {show("benachrichtigungen") ? (

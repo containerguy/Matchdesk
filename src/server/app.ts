@@ -32,6 +32,8 @@ import { createModuleManager, type ModuleManagerOptions } from "./modules/manage
 import { createModuleAdminRouter, createPublicModulesRouter } from "./modules/routes";
 import { runBundledTransitions } from "./modules/bundled";
 import { createJsonBodyParser } from "./http/raw-body";
+import { pendingDeletionGuard } from "./auth/pending-deletion-guard";
+import { runDueAccountDeletions } from "./domain/auth/account-deletion";
 
 export type CreateMatchdeskAppOptions = {
   modules?: ModuleManagerOptions;
@@ -50,6 +52,7 @@ export async function createMatchdeskApp(options: CreateMatchdeskAppOptions = {}
   app.use(createJsonBodyParser());
   app.use(cookieParser());
   app.use(matchdeskAuthMiddleware(context));
+  app.use(pendingDeletionGuard(context));
   mountApiDocs(app);
   app.use((_request, response, next) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -151,6 +154,19 @@ export async function createMatchdeskApp(options: CreateMatchdeskAppOptions = {}
         runEventReminders(context).catch((error) => console.error("[Matchdesk] Event reminders failed", error));
       }, 10 * 60 * 1000);
 
+  // Konten, deren Löschfrist (7 Tage) abgelaufen ist, endgültig entfernen: beim Start und stündlich.
+  const runAccountDeletions = () => {
+    try {
+      if (runDueAccountDeletions(context) > 0) {
+        broadcastEventsChanged("user_deleted");
+      }
+    } catch (error) {
+      console.error("[Matchdesk] Account deletion run failed", error);
+    }
+  };
+  runAccountDeletions();
+  const accountDeletionInterval = process.env.VITEST ? null : setInterval(runAccountDeletions, 60 * 60 * 1000);
+
   const statusInterval = setInterval(() => {
     if (refreshEventStatuses(context)) {
       broadcastEventsChanged("status_refreshed");
@@ -181,6 +197,9 @@ export async function createMatchdeskApp(options: CreateMatchdeskAppOptions = {}
     modules,
     close: async () => {
       clearInterval(statusInterval);
+      if (accountDeletionInterval) {
+        clearInterval(accountDeletionInterval);
+      }
       if (reminderInterval) {
         clearInterval(reminderInterval);
       }

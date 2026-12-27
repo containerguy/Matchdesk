@@ -5,7 +5,7 @@ import type { AppLocale } from "../../shared/locale";
  * Reine Funktionen ohne Versand: liefern Betreff, Text- und HTML-Teil sowie Header.
  */
 
-export type SystemMailKind = "login_code" | "registration_code" | "email_change_code";
+export type SystemMailKind = "login_code" | "registration_code" | "email_change_code" | "account_deletion_code";
 
 export type SystemMailContent = {
   kind: SystemMailKind;
@@ -145,6 +145,40 @@ const COPY: Record<SystemMailKind, Record<AppLocale, Copy>> = {
         "Didn't request this? Then just ignore this email. Your current address stays unchanged.",
       signOff: "Best regards",
       footerReason: (app) => `You are receiving this email because this address was entered as the new email for an ${app} account.`
+    }
+  },
+  account_deletion_code: {
+    de: {
+      subject: (app) => `Bestätige das Löschen deines Kontos bei ${app}`,
+      preheader: (minutes) => `Der Bestätigungscode ist ${minutes} Minuten gültig.`,
+      greeting: (name) => (name ? `Hallo ${name},` : "Hallo,"),
+      intro: (app) =>
+        `du möchtest dein Konto bei ${app} löschen. Mit diesem Code bestätigst du das. Danach ist dein Konto gesperrt und wird nach 7 Tagen endgültig gelöscht:`,
+      codeLabel: "Dein Bestätigungscode",
+      instruction: (minutes) =>
+        `Gib ihn in deinem Profil unter „Meine Daten“ ein. Der Code ist ${minutes} Minuten gültig. Bis zur Löschung kannst du dich anmelden und die Löschung abbrechen.`,
+      linkLabel: "Zum Profil",
+      linkTextPrefix: "Zum Profil:",
+      notRequested:
+        "Du hast das nicht angefordert? Dann ignoriere diese Mail. Ohne den Code wird nichts gelöscht. Melde dich aber bei deinem Admin, wenn jemand anderes Zugriff auf dein Konto haben könnte.",
+      signOff: "Viele Grüße",
+      footerReason: (app) => `Du bekommst diese Mail, weil für dein Konto bei ${app} das Löschen angefordert wurde.`
+    },
+    en: {
+      subject: (app) => `Confirm deleting your ${app} account`,
+      preheader: (minutes) => `The confirmation code is valid for ${minutes} minutes.`,
+      greeting: (name) => (name ? `Hi ${name},` : "Hi,"),
+      intro: (app) =>
+        `you want to delete your ${app} account. Use this code to confirm. Your account is then locked and permanently deleted after 7 days:`,
+      codeLabel: "Your confirmation code",
+      instruction: (minutes) =>
+        `Enter it in your profile under “My data”. The code is valid for ${minutes} minutes. Until the deletion you can sign in and cancel it.`,
+      linkLabel: "Open your profile",
+      linkTextPrefix: "Open your profile:",
+      notRequested:
+        "Didn't request this? Then just ignore this email. Nothing is deleted without the code. Do tell your admin if someone else might have access to your account.",
+      signOff: "Best regards",
+      footerReason: (app) => `You are receiving this email because deleting your ${app} account was requested.`
     }
   }
 };

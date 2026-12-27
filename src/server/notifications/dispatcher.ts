@@ -281,7 +281,7 @@ export async function notifyUsers(
 
   await Promise.all(
     recipients.map(async (user) => {
-      if (user.deletedAt || user.eventInfoUnsubscribedAt) {
+      if (user.deletedAt || user.deletionScheduledAt || user.eventInfoUnsubscribedAt) {
         deliveries.push({ userId: user.id, channelId: "*", status: "skipped", error: "abgemeldet" });
         return;
       }

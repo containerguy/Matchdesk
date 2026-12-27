@@ -15,7 +15,8 @@ export function publicUser(user: typeof users.$inferSelect) {
     role: user.role,
     notificationsEnabled: user.notificationsEnabled,
     locale: user.locale,
-    deletedAt: user.deletedAt
+    deletedAt: user.deletedAt,
+    deletionScheduledAt: user.deletionScheduledAt ?? null
   };
 }
 
