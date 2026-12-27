@@ -231,6 +231,8 @@ export const mainEvents = sqliteTable(
     /** 0027: Anmeldeschluss (null = keiner); gilt nur, solange das Event geplant ist. */
     /** 0035: Infos zum Event (Markdown), zusätzlich zu den allgemeinen Infos. */
     infosMarkdown: text("infos_markdown"),
+    /** 0042: Sprachkanal-Link als Vorgabe für die Runden des Events. */
+    voiceUrl: text("voice_url"),
     registrationDeadline: text("registration_deadline"),
     /** 0031: geplante Erinnerungen an Teilnehmer verschicken. */
     remindersEnabled: integer("reminders_enabled", { mode: "boolean" }).notNull().default(true),
@@ -440,6 +442,8 @@ export const gameEvents = sqliteTable("game_events", {
   minPlayers: integer("min_players").notNull(),
   maxPlayers: integer("max_players").notNull(),
   details: text("details"),
+  /** 0042: eigener Sprachkanal-Link der Runde (null = Vorgabe des Events). */
+  voiceUrl: text("voice_url"),
   status: text("status", {
     enum: ["open", "ready", "running", "cancelled", "archived"]
   })

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { voiceUrlSchema } from "./events";
 
 /** Ablauf eines Events: geplant -> läuft -> beendet. Beendete Events sind abgeschlossen. */
 export const mainEventStatusSchema = z.enum(["planned", "running", "ended"]);
@@ -31,6 +32,8 @@ export const mainEventInputSchema = z
     description: z.string().trim().max(4000).nullable().optional(),
     /** 0035: Infos zum Event (Markdown). */
     infosMarkdown: z.string().max(100_000).nullable().optional(),
+    /** 0042: Sprachkanal-Vorgabe für die Runden. */
+    voiceUrl: voiceUrlSchema.nullable().optional(),
     visibility: mainEventVisibilitySchema.optional(),
     plannedStartAt: optionalIso,
     plannedEndAt: optionalIso,
@@ -56,6 +59,8 @@ export const mainEventUpdateSchema = z.object({
   description: z.string().trim().max(4000).nullable().optional(),
   /** 0035: Infos zum Event (Markdown). */
   infosMarkdown: z.string().max(100_000).nullable().optional(),
+  /** 0042: Sprachkanal-Vorgabe für die Runden. */
+  voiceUrl: voiceUrlSchema.nullable().optional(),
   visibility: mainEventVisibilitySchema.optional(),
   plannedStartAt: optionalIso,
   plannedEndAt: optionalIso,

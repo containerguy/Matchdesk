@@ -7,6 +7,7 @@ import {
   MainEventServersEditor
 } from "./MainEventRegistration";
 import { eventShareText, MainEventBroadcast, whatsappShareUrl } from "./MainEventBroadcast";
+import { VoiceChannelEditor } from "./VoiceChannel";
 import { requestJson } from "../api/request";
 import { getErrorMessage } from "../errors/errors";
 import { useI18n } from "../i18n/I18nContext";
@@ -223,6 +224,17 @@ export function MainEventsPanel({
           body: JSON.stringify({ infosMarkdown })
         }),
       "mainEvents.msg.infos"
+    );
+  }
+
+  async function saveVoice(mainEvent: MainEvent, voiceUrl: string | null) {
+    await run(
+      () =>
+        requestJson<{ mainEvent: MainEvent }>(`/api/main-events/${mainEvent.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ voiceUrl })
+        }),
+      "voice.event.saved"
     );
   }
 
@@ -449,6 +461,20 @@ export function MainEventsPanel({
                   busy={busy}
                   onSave={(infosMarkdown) => saveInfos(mainEvent, infosMarkdown)}
                 />
+              ) : null}
+              {manages(mainEvent.id) && mainEvent.status !== "ended" ? (
+                <details className="main-event-voice">
+                  <summary>{t("voice.event.toggle")}</summary>
+                  <VoiceChannelEditor
+                    key={`${mainEvent.id}-voice-${mainEvent.voiceUrl ?? ""}`}
+                    initial={mainEvent.voiceUrl ?? ""}
+                    label={t("voice.event.label")}
+                    help={t("voice.event.help")}
+                    saveLabel={t("voice.event.save")}
+                    busy={busy}
+                    onSave={(voiceUrl) => saveVoice(mainEvent, voiceUrl)}
+                  />
+                </details>
               ) : null}
               {manages(mainEvent.id) && mainEvent.status !== "ended" ? (
                 <MainEventServersEditor
