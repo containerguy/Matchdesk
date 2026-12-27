@@ -285,6 +285,10 @@ export function registerRoundTeamRoutes(router: Router, context: DatabaseContext
       response.status(403).json({ error: "verboten" });
       return;
     }
+    if (!isActive(round)) {
+      response.status(409).json({ error: "event_abgeschlossen" });
+      return;
+    }
     const removed = context.db.delete(roundTeamDraws).where(eq(roundTeamDraws.eventId, round.id)).run();
     if (removed.changes > 0) {
       tryWriteAuditLog(context, {
