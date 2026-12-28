@@ -129,6 +129,15 @@ export function register(ctx) {
     if (mode === "empty") return null;
     if (mode === "huge") return { games: [{ title: "x", ownerCount: 1 }], filler: "y".repeat(300 * 1024) };
     if (mode === "invalid") return { games: [{ title: "", ownerCount: -1 }] };
+    if (mode === "many") {
+      return {
+        games: Array.from({ length: 400 }, (_, index) => ({
+          title: "Spiel " + index,
+          ownerCount: 60,
+          owners: Array.from({ length: 60 }, (_, owner) => "P" + owner)
+        }))
+      };
+    }
     if (mode === "slow") return new Promise(() => undefined);
     globalThis.__gamesScope = scope;
     return {
@@ -614,6 +623,16 @@ describe("Modulverwaltung", () => {
         knownTitles: ["Counter-Strike 2", "Factorio"],
         viewer: { role: "admin" }
       });
+
+      // Zu viele Spiele oder Namen: gekürzt statt verworfen.
+      state.__gamesMode = "many";
+      const many = (await admin.agent.get("/api/games/overview").expect(200)).body.games as Array<{
+        ownership: { ownerCount: number; owners: string[] } | null;
+      }>;
+      expect(many).toHaveLength(2 + 300);
+      const owned = many.find((game) => game.ownership)!;
+      expect(owned.ownership).toMatchObject({ ownerCount: 60 });
+      expect(owned.ownership!.owners).toHaveLength(50);
 
       for (const mode of ["fail", "empty", "huge", "invalid", "slow"]) {
         state.__gamesMode = mode;

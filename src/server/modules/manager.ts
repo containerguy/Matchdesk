@@ -142,18 +142,26 @@ const KIOSK_PANEL_MAX_BYTES = 256 * 1024;
 /** Beiträge zur Seite „Spiele“: höchstens so viele Spiele je Modul. */
 const GAMES_MAX_ENTRIES = 300;
 
+/** So viele Namen je Spiel reicht der Kern weiter (die Anzahl steht in `ownerCount`). */
+const GAMES_MAX_OWNER_NAMES = 50;
+
+// Zu lange Listen kürzt der Kern, statt den ganzen Beitrag zu verwerfen (Größe ist ohnehin begrenzt).
 const gamesResultSchema = z.object({
-  circleSize: z.number().int().min(0).max(100_000).optional(),
+  circleSize: z.number().int().min(0).max(1_000_000).optional(),
   games: z
     .array(
       z.object({
         title: z.string().trim().min(1).max(160),
         steamAppId: z.string().regex(/^\d{1,10}$/).nullable().optional(),
-        ownerCount: z.number().int().min(0).max(100_000),
-        owners: z.array(z.string().max(120)).max(500).nullable().optional()
+        ownerCount: z.number().int().min(0).max(1_000_000),
+        owners: z
+          .array(z.string().max(120))
+          .nullable()
+          .optional()
+          .transform((owners) => owners?.slice(0, GAMES_MAX_OWNER_NAMES))
       })
     )
-    .max(GAMES_MAX_ENTRIES)
+    .transform((games) => games.slice(0, GAMES_MAX_ENTRIES))
 });
 
 export type ModuleGamesContribution = { moduleId: string } & z.infer<typeof gamesResultSchema>;
