@@ -723,3 +723,31 @@ export const gameEventRelations = relations(gameEvents, ({ one, many }) => ({
   }),
   participations: many(participations)
 }));
+
+/** 0045: „Ich hätte Lust“ je Spiel und Event (scopeKey "" = ohne Event). */
+export const gameInterest = sqliteTable(
+  "game_interest",
+  {
+    scopeKey: text("scope_key").notNull(),
+    mainEventId: text("main_event_id").references(() => mainEvents.id, { onDelete: "cascade" }),
+    titleNorm: text("title_norm").notNull(),
+    title: text("title").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull()
+  },
+  (table) => [primaryKey({ columns: [table.scopeKey, table.titleNorm, table.userId] })]
+);
+
+/** 0045: Orgas wurden zu diesem Spiel (je Event) schon auf die Lust hingewiesen. */
+export const gameInterestAlerts = sqliteTable(
+  "game_interest_alerts",
+  {
+    scopeKey: text("scope_key").notNull(),
+    mainEventId: text("main_event_id").references(() => mainEvents.id, { onDelete: "cascade" }),
+    titleNorm: text("title_norm").notNull(),
+    notifiedAt: text("notified_at").notNull()
+  },
+  (table) => [primaryKey({ columns: [table.scopeKey, table.titleNorm] })]
+);

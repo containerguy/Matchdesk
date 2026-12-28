@@ -17,7 +17,11 @@ export type GameOverviewEntry = {
   rounds: { total: number; inScope: number; active: number; lastPlayedAt: string | null };
   /** Besitz laut Modul „Spielt gerade“ (Steam-Bibliothek, Agent); null = unbekannt. */
   ownership: { ownerCount: number; circleSize: number | null; owners: string[] | null; steamAppId: string | null } | null;
+  /** „Ich hätte Lust“ im gewählten Event. */
+  interest: GameInterest;
 };
+
+export type GameInterest = { count: number; mine: boolean; names: string[] };
 
 type Filter = "all" | "owned" | "server" | "catalog" | "played";
 const FILTERS: Filter[] = ["all", "owned", "server", "catalog", "played"];
@@ -111,14 +115,31 @@ function OwnershipLine({ ownership }: { ownership: NonNullable<GameOverviewEntry
   );
 }
 
+function InterestLine({ interest }: { interest: GameInterest }) {
+  const { t } = useI18n();
+  if (interest.count === 0) return null;
+  const shown = interest.names.slice(0, OWNER_NAMES_SHOWN).join(", ");
+  const rest = interest.names.length - OWNER_NAMES_SHOWN;
+  return (
+    <p className="games-pc-interest" title={rest > 0 ? interest.names.join(", ") : undefined}>
+      <strong>{interest.count === 1 ? t("main.games.interest.one") : t("main.games.interest.count", { n: interest.count })}</strong>
+      {shown ? <span className="muted">{` · ${shown}${rest > 0 ? ` ${t("main.games.owners.more", { n: rest })}` : ""}`}</span> : null}
+    </p>
+  );
+}
+
 function GameCard({
   game,
   status,
-  canCreateRound
+  canCreateRound,
+  interestBusy,
+  onToggleInterest
 }: {
   game: GameOverviewEntry;
   status: ServerStatus | undefined;
   canCreateRound: boolean;
+  interestBusy: boolean;
+  onToggleInterest: () => void;
 }) {
   const { t, locale } = useI18n();
   const lastPlayed = game.rounds.lastPlayedAt
@@ -145,7 +166,17 @@ function GameCard({
       </p>
       {game.ownership ? <OwnershipLine ownership={game.ownership} /> : null}
       {game.server ? <GameServerLine server={game.server} status={status} /> : null}
+      <InterestLine interest={game.interest} />
       <div className="games-pc-card__actions">
+        <button
+          type="button"
+          className={`secondary games-interest-toggle${game.interest.mine ? " mode-active" : ""}`}
+          aria-pressed={game.interest.mine}
+          disabled={interestBusy}
+          onClick={onToggleInterest}
+        >
+          {game.interest.mine ? t("main.games.interest.mine") : t("main.games.interest.add")}
+        </button>
         {game.rounds.active > 0 ? (
           <a className="button-link secondary" href="#events">
             {t("main.games.action.toRounds")}
@@ -165,6 +196,9 @@ function GameCard({
 function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; ampIntegrationEnabled: boolean }) {
   const { t } = useI18n();
   const [games, setGames] = useState<GameOverviewEntry[] | null>(null);
+  const [scopeMainEventId, setScopeMainEventId] = useState<string | null>(null);
+  const [busyTitle, setBusyTitle] = useState<string | null>(null);
+  const [interestError, setInterestError] = useState(false);
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const hasServers = Boolean(games?.some((game) => game.server));
@@ -174,9 +208,11 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
   useEffect(() => {
     let cancelled = false;
     setError(false);
-    requestJson<{ games: GameOverviewEntry[] }>("/api/games/overview")
+    requestJson<{ mainEventId: string | null; games: GameOverviewEntry[] }>("/api/games/overview")
       .then((result) => {
-        if (!cancelled) setGames(result.games);
+        if (cancelled) return;
+        setGames(result.games);
+        setScopeMainEventId(result.mainEventId);
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -185,6 +221,24 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
       cancelled = true;
     };
   }, [currentUser.id, currentUser.currentMainEventId]);
+
+  async function toggleInterest(game: GameOverviewEntry) {
+    setBusyTitle(game.titleNorm);
+    setInterestError(false);
+    try {
+      const result = await requestJson<{ interest: GameInterest }>("/api/games/interest", {
+        method: "PUT",
+        body: JSON.stringify({ title: game.title, mainEventId: scopeMainEventId, interested: !game.interest.mine })
+      });
+      setGames((current) =>
+        (current ?? []).map((entry) => (entry.titleNorm === game.titleNorm ? { ...entry, interest: result.interest } : entry))
+      );
+    } catch {
+      setInterestError(true);
+    } finally {
+      setBusyTitle(null);
+    }
+  }
 
   const available = useMemo(() => FILTERS.filter((entry) => (games ?? []).some((game) => matchesFilter(game, entry))), [games]);
   // Nach neuem Laden (anderes Event) kann der gewählte Filter leer sein; dann gilt wieder „Alle“.
@@ -205,6 +259,7 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
       <h2 id="games-pc-title">{t("main.games.pc.title")}</h2>
       <p className="muted">{t("main.games.pc.hint")}</p>
       {error ? <p className="error">{t("main.games.loadError")}</p> : null}
+      {interestError ? <p className="error">{t("main.games.interest.error")}</p> : null}
       {games && games.length === 0 ? <p className="empty-state">{t("main.games.pc.empty")}</p> : null}
       {games && games.length > 0 ? (
         <>
@@ -230,6 +285,8 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
                 game={game}
                 status={game.server ? byBinding[game.server.id] : undefined}
                 canCreateRound={canCreateRound}
+                interestBusy={busyTitle === game.titleNorm}
+                onToggleInterest={() => void toggleInterest(game)}
               />
             ))}
           </ul>
