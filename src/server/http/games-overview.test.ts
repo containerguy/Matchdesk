@@ -145,4 +145,57 @@ describe("GET /api/games/overview", () => {
       .expect(200);
     expect((await overview()).mainEventId).toBe(lan);
   });
+
+  describe("„Ich hätte Lust“", () => {
+    function put(actor: typeof env.guest, body: Record<string, unknown>) {
+      return actor.agent.put("/api/games/interest").set(CSRF_HEADER, actor.csrf).send(body);
+    }
+
+    it("setzt und entfernt Lust je Event und zeigt sie in der Übersicht", async () => {
+      await updateSettings({ gameCatalog: ["Quake"] });
+      const lan = await mainEvent("LAN");
+      const first = await put(env.guest, { title: "quake", mainEventId: lan, interested: true }).expect(200);
+      expect(first.body.interest).toEqual({ count: 1, mine: true, names: ["gast"] });
+      // doppelt setzen zählt nicht doppelt
+      await put(env.guest, { title: "Quake", mainEventId: lan, interested: true }).expect(200);
+      await put(env.organizer, { title: "Quake", mainEventId: lan, interested: true }).expect(200);
+
+      const scoped = await overview(env.manager, `?mainEventId=${lan}`);
+      expect(scoped.games[0]).toMatchObject({ title: "Quake", interest: { count: 2, mine: false, names: ["gast", "orga"] } });
+      // Ohne Event ist es ein eigener Kreis
+      expect((await overview(env.guest, "?mainEventId=none")).games[0]).toMatchObject({ interest: { count: 0, mine: false } });
+
+      const removed = await put(env.guest, { title: "Quake", mainEventId: lan, interested: false }).expect(200);
+      expect(removed.body.interest).toEqual({ count: 1, mine: false, names: ["orga"] });
+    });
+
+    it("prüft Anmeldung, CSRF, Eingaben und Sichtbarkeit des Events", async () => {
+      const supertest = (await import("supertest")).default;
+      await supertest(env.started.app).put("/api/games/interest").send({ title: "Quake", mainEventId: null, interested: true }).expect(401);
+      await env.guest.agent.put("/api/games/interest").send({ title: "Quake", mainEventId: null, interested: true }).expect(403);
+      await put(env.guest, { title: "", mainEventId: null, interested: true }).expect(400);
+      await put(env.guest, { title: "!!!", mainEventId: null, interested: true }).expect(400);
+      await put(env.guest, { title: "x".repeat(161), mainEventId: null, interested: true }).expect(400);
+      const secret = await mainEvent("Geheim", "private");
+      await put(env.guest, { title: "Quake", mainEventId: secret, interested: true }).expect(404);
+      await put(env.guest, { title: "Quake", mainEventId: "gibt-es-nicht", interested: true }).expect(404);
+      const ended = await mainEvent("Vorbei");
+      await post(env.admin, `/api/main-events/${ended}/end`).expect(200);
+      await put(env.guest, { title: "Quake", mainEventId: ended, interested: true }).expect(409);
+    });
+
+    it("weist die Orgas einmal hin, sobald drei Lust haben", async () => {
+      const { setGameInterest } = await import("../domain/game-interest");
+      const { createDb } = await import("../db/client");
+      const lan = await mainEvent("LAN");
+      const context = createDb(env.databasePath);
+      const ids = [env.guest.id, env.organizer.id, env.manager.id, env.admin.id];
+      const results = ids.map((userId) => setGameInterest(context, { userId, mainEventId: lan, title: "Quake", interested: true }));
+      expect(results.map((result) => result.alert)).toEqual([false, false, true, false]);
+      // Zurücknehmen und erneut setzen löst keinen zweiten Hinweis aus
+      setGameInterest(context, { userId: env.manager.id, mainEventId: lan, title: "Quake", interested: false });
+      expect(setGameInterest(context, { userId: env.manager.id, mainEventId: lan, title: "Quake", interested: true }).alert).toBe(false);
+      context.sqlite.close();
+    });
+  });
 });

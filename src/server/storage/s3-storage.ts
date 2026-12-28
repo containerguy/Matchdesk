@@ -95,6 +95,9 @@ export const restorableTables = [
   "round_team_members",
   "round_team_wishes",
   "player_skills",
+  // 0045: „Ich hätte Lust“ auf der Seite Spiele (nach Benutzern und Events)
+  "game_interest",
+  "game_interest_alerts",
   "app_settings",
   "audit_logs",
   "invite_codes",

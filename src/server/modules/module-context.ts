@@ -100,12 +100,37 @@ export type ModuleKioskScope = {
 /** Liefert die Daten der Kiosk-Tafel (JSON, höchstens 256 KB); `null` = nichts zu zeigen. */
 export type ModuleKioskProvider = (scope: ModuleKioskScope) => unknown;
 
+/**
+ * Abfrage der Seite „Spiele“ (Bereich „Zusammen am PC spielen“). `mainEventId` ist das Event, für
+ * das die Seite gilt (null = ohne Event); der Betrachter darf es sehen. `knownTitles` sind die
+ * Spiele, die der Kern schon zeigt (Katalog, Gameserver, Runden).
+ */
+export type ModuleGamesScope = {
+  mainEventId: string | null;
+  viewer: { id: string; role: string };
+  knownTitles: string[];
+  locale: string;
+};
+
+/**
+ * Antwort eines Moduls für die Seite „Spiele“ (JSON, höchstens 256 KB, binnen 2 s); `null` = nichts.
+ * `circleSize`: Personen, für die Besitz bekannt ist. `owners` nur, wenn Namen gezeigt werden dürfen.
+ */
+export type ModuleGamesResult = {
+  circleSize?: number;
+  games: Array<{ title: string; steamAppId?: string | null; ownerCount: number; owners?: string[] | null }>;
+} | null;
+
+export type ModuleGamesProvider = (scope: ModuleGamesScope) => ModuleGamesResult | Promise<ModuleGamesResult>;
+
 export type ModuleRuntimeHandles = {
   router: Router;
   cleanups: Array<() => unknown>;
   timers: Set<NodeJS.Timeout>;
   /** Datenquelle der Kiosk-Tafel (Manifest `kiosk`), gesetzt über ctx.kiosk.provide. */
   kiosk?: ModuleKioskProvider;
+  /** Beitrag zur Seite „Spiele“, gesetzt über ctx.games.provide. */
+  games?: ModuleGamesProvider;
 };
 
 /**
@@ -176,6 +201,11 @@ export type ModuleContext = {
    * sichtbar: nur Daten der übergebenen Events liefern und nichts Vertrauliches.
    */
   kiosk: { provide: (provider: ModuleKioskProvider) => void };
+  /**
+   * Beitrag zur Seite „Spiele“ (z. B. wer ein Spiel besitzt). Der Kern ruft `provider` bei jedem
+   * Aufruf der Seite mit dem Betrachter auf; nur liefern, was dieser sehen darf.
+   */
+  games: { provide: (provider: ModuleGamesProvider) => void };
   http: { fetch: typeof fetch };
   schedule: (intervalMs: number, task: () => unknown) => () => void;
   on: <K extends CoreEventName>(name: K, handler: (payload: CoreEventMap[K]) => unknown) => void;
@@ -317,6 +347,15 @@ export function createModuleContext(input: {
         handles.kiosk = provider;
         handles.cleanups.push(() => {
           if (handles.kiosk === provider) handles.kiosk = undefined;
+        });
+      }
+    },
+    games: {
+      provide: (provider) => {
+        if (typeof provider !== "function") throw new Error(`${prefix} ctx.games.provide erwartet eine Funktion.`);
+        handles.games = provider;
+        handles.cleanups.push(() => {
+          if (handles.games === provider) handles.games = undefined;
         });
       }
     },

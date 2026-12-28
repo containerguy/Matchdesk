@@ -123,7 +123,7 @@ export async function createMatchdeskApp(options: CreateMatchdeskAppOptions = {}
   app.use("/api/admin", createAdminRouter(context));
   app.use("/api/events", createEventRouter(context));
   app.use("/api/main-events", createMainEventRouter(context));
-  app.use("/api/games", createGamesRouter(context));
+  app.use("/api/games", createGamesRouter(context, modules));
   app.use("/api/push", createPushRouter(context));
   app.use("/api/notifications", createNotificationRouter(context));
   app.use("/api/realtime", createRealtimeRouter(context));
