@@ -19,6 +19,14 @@ each entry from the Conventional Commits on `main` in its release PR
   that use `ctx.rawBody` must check that it exists, since cores up to and
   including v0.21.0 do not have it.
 
+## [0.26.0](https://github.com/containerguy/Matchdesk/compare/v0.25.0...v0.26.0) (2026-12-28)
+
+
+### Features
+
+* **games:** Besitz aus Modulen und „Ich hätte Lust“ auf der Seite Spiele ([#102](https://github.com/containerguy/Matchdesk/issues/102)) ([5d90a89](https://github.com/containerguy/Matchdesk/commit/5d90a8979e340d9a17506dd2c1900d9b2176855b))
+* **games:** Seite Spiele zeigt Spiele zum gemeinsamen Spielen am PC ([#100](https://github.com/containerguy/Matchdesk/issues/100)) ([6a767a4](https://github.com/containerguy/Matchdesk/commit/6a767a48f6068a057f332a8fd52c58c0510ae0e2))
+
 ## [0.25.0](https://github.com/containerguy/Matchdesk/compare/v0.24.0...v0.25.0) (2026-12-27)
 
 
