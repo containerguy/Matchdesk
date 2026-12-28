@@ -154,8 +154,10 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
     };
   }, [currentUser.id, currentUser.currentMainEventId]);
 
-  const visible = useMemo(() => (games ?? []).filter((game) => matchesFilter(game, filter)), [games, filter]);
   const available = useMemo(() => FILTERS.filter((entry) => (games ?? []).some((game) => matchesFilter(game, entry))), [games]);
+  // Nach neuem Laden (anderes Event) kann der gewählte Filter leer sein; dann gilt wieder „Alle“.
+  const activeFilter: Filter = available.includes(filter) ? filter : "all";
+  const visible = useMemo(() => (games ?? []).filter((game) => matchesFilter(game, activeFilter)), [games, activeFilter]);
 
   return (
     <section className="page-card games-section" aria-labelledby="games-pc-title">
@@ -171,8 +173,8 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
                 <button
                   key={entry}
                   type="button"
-                  className={`secondary${filter === entry ? " mode-active" : ""}`}
-                  aria-pressed={filter === entry}
+                  className={`secondary${activeFilter === entry ? " mode-active" : ""}`}
+                  aria-pressed={activeFilter === entry}
                   onClick={() => setFilter(entry)}
                 >
                   {t(`main.games.filter.${entry}`)}
