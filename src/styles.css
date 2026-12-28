@@ -4401,6 +4401,104 @@ details.collapsible[open] > summary::before {
   height: 32px;
 }
 
+/* Seite „Spiele“: eingebettete Spiele oben, darunter Spiele zum gemeinsamen Spielen am PC */
+.games-page {
+  display: grid;
+  gap: 16px;
+}
+
+.games-page__title {
+  margin: 0;
+}
+
+.games-section h2 {
+  margin: 0 0 4px;
+}
+
+.games-section > .muted {
+  margin: 0;
+}
+
+.games-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.games-pc-grid {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.games-pc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.games-pc-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.games-pc-card__head strong {
+  overflow-wrap: anywhere;
+}
+
+.games-pc-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.games-pc-card__rounds {
+  margin: 0;
+}
+
+.games-pc-server {
+  display: grid;
+  gap: 6px;
+}
+
+.games-pc-server__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.games-pc-server__connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.games-pc-server .server-endpoint {
+  overflow-wrap: anywhere;
+}
+
+.games-pc-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
 /* 0042: Teams einer Runde (im Bereich „Details & Server“) */
 .round-teams {
   display: grid;

@@ -2,6 +2,7 @@ import React from "react";
 import type { AdminSection } from "../types/core";
 import { AdminPanel } from "../components/AdminPanel";
 import { EventBoard } from "../components/EventBoard";
+import { GamesPage } from "../components/GamesPage";
 import { InfosPage } from "../components/InfosPage";
 import { LoginPage } from "../components/LoginPage";
 import { MainEventPrompt } from "../components/MainEventPrompt";
@@ -98,6 +99,16 @@ function profileModules(ctx: NavContext) {
     .sort((a, b) => a.profile!.order - b.profile!.order || a.id.localeCompare(b.id));
 }
 
+/** `#events/neu/<Titel>` öffnet das Formular für eine neue Runde mit diesem Spiel (Seite „Spiele“). */
+function createTitleFromSubPath(subPath: string) {
+  if (!subPath.startsWith("neu/")) return undefined;
+  try {
+    return decodeURIComponent(subPath.slice(4)).trim().slice(0, 160) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function firstSegment(subPath: string) {
   return subPath.split("/")[0] ?? "";
 }
@@ -109,34 +120,6 @@ function firstSegment(subPath: string) {
 function ModuleMenuEmpty() {
   const { t } = useI18n();
   return <p className="empty-state">{t("main.mitmachen.empty")}</p>;
-}
-
-/**
- * Spieleauswahl unter „Spiele“ (`#games`): eine Kachel je Spiele-Eintrag eines Moduls. Mit nur einem
- * Eintrag zeigt die Seite direkt dessen Modulseite (z. B. eine Spieleauswahl des Moduls selbst).
- */
-function GamesIndex({ entries }: { entries: ModuleMenuEntry[] }) {
-  const { t } = useI18n();
-  if (entries.length === 0) return <p className="empty-state">{t("main.games.empty")}</p>;
-  return (
-    <section className="page-card games-index" aria-labelledby="games-index-title">
-      <h1 id="games-index-title">{t("main.route.games.title")}</h1>
-      <p className="muted">{t("main.games.pick")}</p>
-      <ul className="games-grid">
-        {entries.map(({ entry, slug }) => (
-          <li key={slug}>
-            <a className="games-tile" href={`#games/${slug}`}>
-              <svg className="games-tile__icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d={entry.icon ?? NAV_ICONS.games} fill="currentColor" />
-              </svg>
-              <strong>{entry.label}</strong>
-              {entry.description ? <span className="muted">{entry.description}</span> : null}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /**
@@ -180,6 +163,7 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
               emptyBoardBody={ctx.settings.shellEventsEmptyBody}
               gameCatalog={ctx.settings.gameCatalog}
               ampIntegrationEnabled={ctx.settings.ampIntegrationEnabled}
+              createTitle={createTitleFromSubPath(ctx.subPath)}
             />
           </>
         )
@@ -291,7 +275,8 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
         }
       },
       {
-        // Zweite feste Sammelseite neben „Mitmachen“: Spiele der Module (Manifest `section: "games"`).
+        // Zweite feste Sammelseite neben „Mitmachen“: eingebettete Spiele der Module (Manifest
+        // `section: "games"`) und Spiele zum gemeinsamen Spielen am PC (Katalog, Gameserver, Runden).
         // Ohne Seitenkopf, damit ein eingebettetes Spiel die Fläche bekommt.
         id: "games",
         hash: "games",
@@ -299,7 +284,7 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
         bare: true,
         label: (t) => t("main.nav.games"),
         icon: NAV_ICONS.games,
-        inMenu: (ctx) => Boolean(ctx.currentUser) && moduleMenuEntries(ctx.runtimeModules ?? [], "games").length > 0,
+        inMenu: (ctx) => Boolean(ctx.currentUser),
         hero: (t) => ({
           eyebrow: t("main.route.games.eyebrow"),
           title: t("main.route.games.title"),
@@ -311,11 +296,15 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
           }
           const infos = ctx.runtimeModules ?? [];
           const entries = moduleMenuEntries(infos, "games");
-          const resolved =
-            resolveModuleMenuEntry(infos, ctx.subPath, "games") ??
-            (entries.length === 1 && !ctx.subPath ? { match: entries[0]!, innerSubPath: "" } : undefined);
+          const resolved = ctx.subPath ? resolveModuleMenuEntry(infos, ctx.subPath, "games") : undefined;
           if (!resolved) {
-            return <GamesIndex entries={entries} />;
+            return (
+              <GamesPage
+                entries={entries}
+                currentUser={ctx.currentUser}
+                ampIntegrationEnabled={ctx.settings.ampIntegrationEnabled}
+              />
+            );
           }
           return (
             <ModuleMenuEntryPage

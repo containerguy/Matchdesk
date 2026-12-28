@@ -24,7 +24,8 @@ export function EventBoard({
   emptyBoardTitle = "",
   emptyBoardBody = "",
   gameCatalog = [],
-  ampIntegrationEnabled = false
+  ampIntegrationEnabled = false,
+  createTitle
 }: {
   currentUser: User | null;
   mode?: "events" | "manager";
@@ -32,6 +33,8 @@ export function EventBoard({
   emptyBoardBody?: string;
   gameCatalog?: string[];
   ampIntegrationEnabled?: boolean;
+  /** Spiel, mit dem das Formular für eine neue Runde geöffnet wird (`#events/neu/<Titel>`). */
+  createTitle?: string;
 }) {
   const { t, locale } = useI18n();
   const markSrc = useBrandIconSrc();
@@ -139,6 +142,19 @@ export function EventBoard({
       setGameTitleSource(null);
     }
   }, [catalogAvailable]);
+
+  // Von der Seite „Spiele“: Formular mit dem Spiel öffnen, danach den Hash zurücksetzen, damit ein
+  // Neuladen der Seite das Formular nicht erneut öffnet.
+  useEffect(() => {
+    if (!createTitle || !showCreateForm) return;
+    const fromCatalog = resolvedCatalog.includes(createTitle);
+    setGameTitleSource(fromCatalog ? "catalog" : "custom");
+    setEventDraft((draft) => ({ ...draft, gameTitle: createTitle }));
+    setCreateFlowOpen(true);
+    setExpandedEventId(null);
+    window.history.replaceState(null, "", "#events");
+    // resolvedCatalog wird je Render neu gebaut; maßgeblich ist nur der übergebene Titel.
+  }, [createTitle, showCreateForm]);
 
   useEffect(() => {
     if (expandedEventId && !events.some((entry) => entry.id === expandedEventId)) {
