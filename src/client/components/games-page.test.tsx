@@ -12,6 +12,10 @@ import type { ServerStatus, User } from "../types/core";
 vi.mock("../api/request", () => ({ requestJson: vi.fn() }));
 vi.mock("../lib/BrandingContext", () => ({ useBrandIconSrc: () => "/icon.svg" }));
 vi.mock("../lib/useCompactTouchShell", () => ({ useCompactTouchShell: () => false }));
+vi.mock("../modules/runtime", () => ({
+  ModuleGameNotices: () => null,
+  ModuleMenuEntryPage: ({ info }: { info: { id: string } }) => <div data-testid="module-page">{info.id}</div>
+}));
 
 const requestMock = vi.mocked(requestJson);
 
@@ -126,8 +130,9 @@ describe("Seite „Spiele“", () => {
       info: {} as never,
       entry: { path: "", label: "Spiele", description: "Herausfordern", icon: null, order: 10, section: "games" }
     };
+    const quiz = { slug: "quiz", info: {} as never, entry: { path: "", label: "Quiz", icon: null, order: 20, section: "games" } };
     const rendered = await render(
-      <GamesPage entries={[arena as never]} currentUser={makeUser("manager")} ampIntegrationEnabled />
+      <GamesPage entries={[arena as never, quiz as never]} currentUser={makeUser("manager")} locale="de" ampIntegrationEnabled />
     );
     const text = rendered.container.textContent ?? "";
     expect(text).toContain("Direkt hier spielen");
@@ -161,11 +166,22 @@ describe("Seite „Spiele“", () => {
     await rendered.cleanup();
   });
 
+  it("bettet ein einzelnes Spiele-Modul direkt oben ein", async () => {
+    installRequests();
+    const arena = { slug: "arena", info: { id: "arena" }, entry: { path: "", label: "Spiele", icon: null, order: 10, section: "games" } };
+    const rendered = await render(<GamesPage entries={[arena as never]} currentUser={makeUser("user")} locale="de" ampIntegrationEnabled />);
+    expect(rendered.container.querySelector('[data-testid="module-page"]')?.textContent).toBe("arena");
+    expect(rendered.container.textContent).not.toContain("Direkt hier spielen");
+    expect(rendered.container.textContent).toContain("Zusammen am PC spielen");
+    await rendered.cleanup();
+  });
+
   it("zeigt Teilnehmern ohne Recht keinen Knopf „Runde anlegen“ und ohne Spiele-Modul keinen oberen Bereich", async () => {
     installRequests();
-    const rendered = await render(<GamesPage entries={[]} currentUser={makeUser("user")} ampIntegrationEnabled={false} />);
+    const rendered = await render(<GamesPage entries={[]} currentUser={makeUser("user")} locale="de" ampIntegrationEnabled={false} />);
     const text = rendered.container.textContent ?? "";
     expect(text).not.toContain("Direkt hier spielen");
+    expect(text).toContain("Gemeinsam spielen");
     expect(text).not.toContain("Runde anlegen");
     // AMP aus: kein Statusabruf
     expect(requestMock.mock.calls.some(([url]) => String(url).includes("/api/integrations/amp/"))).toBe(false);

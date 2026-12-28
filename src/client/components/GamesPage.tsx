@@ -3,7 +3,7 @@ import { requestJson } from "../api/request";
 import { buildConnectAction } from "../gameservers/connect-link";
 import { useServerStatus } from "../gameservers/use-server-status";
 import { useI18n } from "../i18n/I18nContext";
-import type { ModuleMenuEntry } from "../modules/runtime";
+import { ModuleMenuEntryPage, type ModuleMenuEntry } from "../modules/runtime";
 import { NAV_ICONS } from "../navigation/icons";
 import { hasPermissionAnywhere } from "../permissions";
 import type { ServerStatus, User } from "../types/core";
@@ -198,22 +198,30 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
 
 /**
  * Seite „Spiele“ (`#games`): oben die eingebetteten Spiele der Module (Manifest `section: "games"`),
- * darunter Spiele zum gemeinsamen Spielen am PC.
+ * darunter Spiele zum gemeinsamen Spielen am PC. Gibt es genau ein Spiele-Modul (heute „arena“),
+ * steht dessen Seite oben direkt auf der Seite, wie vor dem PC-Bereich; mehrere erscheinen als Kacheln.
  */
 export function GamesPage({
   entries,
   currentUser,
+  locale,
   ampIntegrationEnabled
 }: {
   entries: ModuleMenuEntry[];
   currentUser: User;
+  locale: string;
   ampIntegrationEnabled: boolean;
 }) {
   const { t } = useI18n();
+  const single = entries.length === 1 ? entries[0]! : null;
   return (
     <div className="games-page">
-      <h1 className="games-page__title">{t("main.route.games.title")}</h1>
-      {entries.length > 0 ? (
+      {single ? (
+        <ModuleMenuEntryPage info={single.info} entry={single.entry} locale={locale} user={currentUser} subPath="" bare />
+      ) : (
+        <h1 className="games-page__title">{t("main.route.games.title")}</h1>
+      )}
+      {entries.length > 1 ? (
         <section className="page-card games-section" aria-labelledby="games-embedded-title">
           <h2 id="games-embedded-title">{t("main.games.embedded.title")}</h2>
           <p className="muted">{t("main.games.embedded.hint")}</p>

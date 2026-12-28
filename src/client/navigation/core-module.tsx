@@ -302,6 +302,7 @@ export function createCoreModule(moduleAdminSections: AdminNavEntry[]): AppModul
               <GamesPage
                 entries={entries}
                 currentUser={ctx.currentUser}
+                locale={ctx.locale ?? "de"}
                 ampIntegrationEnabled={ctx.settings.ampIntegrationEnabled}
               />
             );
