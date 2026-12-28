@@ -38,12 +38,28 @@ describe("navigation registry", () => {
     expect(parseHash("")).toEqual({ head: "", subPath: "" });
   });
 
-  it("orders the menu as Runden, Events, Admin without a separate Infos entry", () => {
+  it("orders the menu as Runden, Events, Spiele, Admin without a separate Infos entry", () => {
     const admin = ctx({
       currentUser: user("admin"),
       settings: { ...settings, infosEnabled: true }
     });
-    expect(menuPages(appPages, admin).map((page) => page.id)).toEqual(["events", "main-events", "admin"]);
+    expect(menuPages(appPages, admin).map((page) => page.id)).toEqual(["events", "main-events", "games", "admin"]);
+  });
+
+  it("übergibt bei #events/neu/<Titel> das Spiel an das Rundenformular", () => {
+    const eventsPage = appPages.find((page) => page.id === "events")!;
+    const renderCtx = { setCurrentUser: () => {}, applySettings: () => {} };
+    const { page, subPath } = resolvePage(appPages, ctx(), "#events/neu/Counter-Strike%202");
+    expect(page.id).toBe("events");
+    const board = (title: string) => {
+      const fragment = eventsPage.render({ ...ctx(), subPath: title, ...renderCtx }) as {
+        props: { children: Array<{ props?: { createTitle?: string } } | null> };
+      };
+      return fragment.props.children.find((child) => child && child.props && "gameCatalog" in child.props)?.props?.createTitle;
+    };
+    expect(board(subPath)).toBe("Counter-Strike 2");
+    expect(board("")).toBeUndefined();
+    expect(board("neu/%E0%A4%A")).toBeUndefined();
   });
 
   it("redirects #infos to the Event sub-page, unaffected by infosEnabled", () => {
@@ -54,7 +70,7 @@ describe("navigation registry", () => {
   });
 
   it("hides modules that are switched off and admin for non-admins", () => {
-    expect(menuPages(appPages, ctx()).map((page) => page.id)).toEqual(["events", "main-events"]);
+    expect(menuPages(appPages, ctx()).map((page) => page.id)).toEqual(["events", "main-events", "games"]);
     expect(menuPages(appPages, ctx({ currentUser: null })).map((page) => page.id)).toEqual(["events"]);
   });
 
@@ -194,33 +210,43 @@ describe("navigation registry", () => {
     expect(memberResult.props.subPath).toBe("");
   });
 
-  it("zeigt „Spiele“ nur mit Spiele-Einträgen, ohne Seitenkopf, und rendert Auswahl oder Spielseite", async () => {
+  it("zeigt „Spiele“ allen Angemeldeten, ohne Seitenkopf, mit Übersicht oder Spielseite", async () => {
     const { ModuleMenuEntryPage } = await import("../modules/runtime");
+    const { GamesPage } = await import("../components/GamesPage");
     const gamesPage = appPages.find((page) => page.id === "games")!;
     expect(gamesPage.bare).toBe(true);
     const plain = moduleInfo("demo", "Demo", [{ path: "", label: "Demo", icon: null, order: 40 }]);
     const arena = moduleInfo("arena", "Spiele", [{ path: "", label: "Spiele", icon: null, order: 10, section: "games" }]);
     const second = moduleInfo("quiz", "Quiz", [{ path: "", label: "Quiz", icon: null, order: 20, section: "games" }]);
-    expect(gamesPage.inMenu(ctx({ runtimeModules: [plain] }))).toBe(false);
+    // Auch ohne Spiele-Modul: der Bereich „Zusammen am PC spielen“ kommt aus dem Kern.
+    expect(gamesPage.inMenu(ctx({ runtimeModules: [plain] }))).toBe(true);
     expect(gamesPage.inMenu(ctx({ runtimeModules: [plain, arena] }))).toBe(true);
     expect(gamesPage.inMenu(ctx({ currentUser: null, runtimeModules: [arena] }))).toBe(false);
     const mitmachenPage = appPages.find((page) => page.id === "mitmachen")!;
     expect(mitmachenPage.inMenu(ctx({ runtimeModules: [arena] }))).toBe(false);
 
     const renderCtx = { setCurrentUser: () => {}, applySettings: () => {} };
+    // Ein einzelnes Spiele-Modul springt nicht mehr direkt hinein, die Übersicht zeigt es als Kachel.
     const single = gamesPage.render({ ...ctx({ runtimeModules: [arena] }), subPath: "", ...renderCtx }) as {
+      type: unknown;
+      props: { entries: unknown[] };
+    };
+    expect(single.type).toBe(GamesPage);
+    expect(single.props.entries).toHaveLength(1);
+
+    const index = gamesPage.render({ ...ctx({ runtimeModules: [arena, second] }), subPath: "", ...renderCtx }) as {
+      type: unknown;
+      props: { entries: unknown[] };
+    };
+    expect(index.type).toBe(GamesPage);
+    expect(index.props.entries).toHaveLength(2);
+
+    const direct = gamesPage.render({ ...ctx({ runtimeModules: [arena] }), subPath: "arena", ...renderCtx }) as {
       type: unknown;
       props: { bare: boolean; subPath: string };
     };
-    expect(single.type).toBe(ModuleMenuEntryPage);
-    expect(single.props.bare).toBe(true);
-
-    const index = gamesPage.render({ ...ctx({ runtimeModules: [arena, second] }), subPath: "", ...renderCtx }) as {
-      type: { name: string };
-      props: { entries: unknown[] };
-    };
-    expect(index.type.name).toBe("GamesIndex");
-    expect(index.props.entries).toHaveLength(2);
+    expect(direct.type).toBe(ModuleMenuEntryPage);
+    expect(direct.props.bare).toBe(true);
 
     const deep = gamesPage.render({ ...ctx({ runtimeModules: [arena, second] }), subPath: "arena/billiard/match/3", ...renderCtx }) as {
       type: unknown;
