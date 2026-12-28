@@ -36,7 +36,13 @@ import {
   type ModuleFetch
 } from "./source-fetch";
 import { PackageFormatError, readTarGz, type TarEntry } from "./tar";
-import { createModuleContext, type ModuleKioskScope, type ModuleRuntimeHandles, type ModuleServerEntry } from "./module-context";
+import {
+  createModuleContext,
+  type ModuleGamesScope,
+  type ModuleKioskScope,
+  type ModuleRuntimeHandles,
+  type ModuleServerEntry
+} from "./module-context";
 import { decryptModuleSecret, encryptModuleSecret, moduleSecretKeyIsDefault } from "./secrets";
 
 export class ModuleError extends Error {
@@ -132,6 +138,25 @@ const PACKAGE_FILE = "package.tgz";
 /** Kiosk-Tafeln: höchstens so lange warten und so viele Bytes je Modul ausliefern. */
 const KIOSK_PROVIDER_TIMEOUT_MS = 2000;
 const KIOSK_PANEL_MAX_BYTES = 256 * 1024;
+
+/** Beiträge zur Seite „Spiele“: höchstens so viele Spiele je Modul. */
+const GAMES_MAX_ENTRIES = 300;
+
+const gamesResultSchema = z.object({
+  circleSize: z.number().int().min(0).max(100_000).optional(),
+  games: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(160),
+        steamAppId: z.string().regex(/^\d{1,10}$/).nullable().optional(),
+        ownerCount: z.number().int().min(0).max(100_000),
+        owners: z.array(z.string().max(120)).max(500).nullable().optional()
+      })
+    )
+    .max(GAMES_MAX_ENTRIES)
+});
+
+export type ModuleGamesContribution = { moduleId: string } & z.infer<typeof gamesResultSchema>;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -1192,6 +1217,47 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     return panels;
   }
 
+  /**
+   * Beiträge aktiver Module zur Seite „Spiele“ (ctx.games.provide). Fehler, Zeitüberschreitung, zu
+   * große oder ungültige Antworten lassen nur den Beitrag dieses Moduls weg.
+   */
+  async function gameContributions(scope: ModuleGamesScope) {
+    const result: ModuleGamesContribution[] = [];
+    for (const runtime of [...runtimes.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+      const provider = runtime.games;
+      if (!provider) continue;
+      let data: unknown;
+      try {
+        data = await withTimeout(
+          Promise.resolve(provider({ ...scope, viewer: { ...scope.viewer }, knownTitles: [...scope.knownTitles] })),
+          KIOSK_PROVIDER_TIMEOUT_MS
+        );
+      } catch (error) {
+        console.error(`[Matchdesk] Spiele-Beitrag von Modul ${runtime.id} fehlgeschlagen`, error);
+        continue;
+      }
+      if (data === null || data === undefined) continue;
+      let size = 0;
+      try {
+        size = Buffer.byteLength(JSON.stringify(data), "utf8");
+      } catch (error) {
+        console.error(`[Matchdesk] Spiele-Beitrag von Modul ${runtime.id} ist kein JSON`, error);
+        continue;
+      }
+      if (size > KIOSK_PANEL_MAX_BYTES) {
+        console.warn(`[Matchdesk] Spiele-Beitrag von Modul ${runtime.id} zu groß (${size} Bytes), weggelassen`);
+        continue;
+      }
+      const parsed = gamesResultSchema.safeParse(data);
+      if (!parsed.success) {
+        console.warn(`[Matchdesk] Spiele-Beitrag von Modul ${runtime.id} ungültig, weggelassen`);
+        continue;
+      }
+      result.push({ moduleId: runtime.id, ...parsed.data });
+    }
+    return result;
+  }
+
   /** Verteiler unter /api/m/<id>: leitet nur an laufende Module weiter. */
   function dispatch(request: Request, response: Response, next: NextFunction) {
     const id = request.params.moduleId as string;
@@ -1290,6 +1356,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     dispatch,
     serveClientFile,
     kioskPanels,
+    gameContributions,
     isRunning: (id: string) => runtimes.has(id),
     moduleTablesForRestore
   };

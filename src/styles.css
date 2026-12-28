@@ -4470,6 +4470,11 @@ details.collapsible[open] > summary::before {
   color: var(--muted);
 }
 
+.games-pc-owners {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .games-pc-card__rounds {
   margin: 0;
 }

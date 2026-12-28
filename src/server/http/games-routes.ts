@@ -3,7 +3,8 @@ import { Router } from "express";
 import { currentMainEventIdOf, requireUser } from "../auth/current-user";
 import type { DatabaseContext } from "../db/client";
 import { mainEvents, users } from "../db/schema";
-import { buildGamesOverview } from "../domain/games-overview";
+import { buildGamesOverview, mergeGameContributions } from "../domain/games-overview";
+import type { ModuleManager } from "../modules/manager";
 import { hiddenMainEventIds } from "./main-event-routes";
 
 /**
@@ -11,12 +12,12 @@ import { hiddenMainEventIds } from "./main-event-routes";
  *
  * `GET /api/games/overview?mainEventId=<id>|none` – ohne Parameter gilt das aktuelle Event des
  * Benutzers. Private Events, die der Benutzer nicht sehen darf, gibt es hier nicht (404), und
- * ihre Runden zählen nirgends mit.
+ * ihre Runden zählen nirgends mit. Module ergänzen Besitz und weitere Spiele (ctx.games.provide).
  */
-export function createGamesRouter(context: DatabaseContext) {
+export function createGamesRouter(context: DatabaseContext, modules?: Pick<ModuleManager, "gameContributions">) {
   const router = Router();
 
-  router.get("/overview", (request, response) => {
+  router.get("/overview", async (request, response) => {
     const user = requireUser(context, request);
     if (!user) {
       response.status(401).json({ error: "nicht_angemeldet" });
@@ -42,10 +43,16 @@ export function createGamesRouter(context: DatabaseContext) {
       scopeMainEventId = event.id;
     }
 
-    response.json({
-      mainEventId: scopeMainEventId,
-      games: buildGamesOverview(context, { scopeMainEventId, hiddenMainEventIds: hidden })
-    });
+    const core = buildGamesOverview(context, { scopeMainEventId, hiddenMainEventIds: hidden });
+    const contributions = modules
+      ? await modules.gameContributions({
+          mainEventId: scopeMainEventId,
+          viewer: { id: user.id, role: user.role },
+          knownTitles: core.map((game) => game.title),
+          locale: user.locale ?? "de"
+        })
+      : [];
+    response.json({ mainEventId: scopeMainEventId, games: mergeGameContributions(core, contributions) });
   });
 
   return router;

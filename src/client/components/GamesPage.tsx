@@ -15,10 +15,20 @@ export type GameOverviewEntry = {
   inCatalog: boolean;
   server: { id: string; displayTitle: string; host: string; port: number; connectScheme: ServerStatus["connectScheme"] } | null;
   rounds: { total: number; inScope: number; active: number; lastPlayedAt: string | null };
+  /** Besitz laut Modul „Spielt gerade“ (Steam-Bibliothek, Agent); null = unbekannt. */
+  ownership: { ownerCount: number; circleSize: number | null; owners: string[] | null; steamAppId: string | null } | null;
 };
 
-type Filter = "all" | "server" | "catalog" | "played";
-const FILTERS: Filter[] = ["all", "server", "catalog", "played"];
+type Filter = "all" | "owned" | "server" | "catalog" | "played";
+const FILTERS: Filter[] = ["all", "owned", "server", "catalog", "played"];
+/** So viele Namen stehen auf der Karte, der Rest als „+n“. */
+const OWNER_NAMES_SHOWN = 4;
+
+/** Mindestens die Hälfte der Leute mit bekannter Bibliothek hat das Spiel. */
+function ownedByMany(game: GameOverviewEntry) {
+  const own = game.ownership;
+  return Boolean(own && own.circleSize && own.ownerCount * 2 >= own.circleSize);
+}
 
 /** Link, der die Rundenübersicht mit vorausgefülltem Spiel öffnet (siehe `EventBoard` `createTitle`). */
 export function createRoundHref(title: string) {
@@ -27,6 +37,8 @@ export function createRoundHref(title: string) {
 
 function matchesFilter(game: GameOverviewEntry, filter: Filter) {
   switch (filter) {
+    case "owned":
+      return ownedByMany(game);
     case "server":
       return game.server !== null;
     case "catalog":
@@ -80,6 +92,25 @@ function GameServerLine({ server, status }: { server: NonNullable<GameOverviewEn
   );
 }
 
+function OwnershipLine({ ownership }: { ownership: NonNullable<GameOverviewEntry["ownership"]> }) {
+  const { t } = useI18n();
+  const count =
+    ownership.circleSize && ownership.circleSize >= ownership.ownerCount
+      ? t("main.games.owners.ofCircle", { n: ownership.ownerCount, total: ownership.circleSize })
+      : ownership.ownerCount === 1
+        ? t("main.games.owners.one")
+        : t("main.games.owners.count", { n: ownership.ownerCount });
+  const names = ownership.owners ?? [];
+  const shown = names.slice(0, OWNER_NAMES_SHOWN).join(", ");
+  const rest = names.length - OWNER_NAMES_SHOWN;
+  return (
+    <p className="games-pc-owners" title={names.length > OWNER_NAMES_SHOWN ? names.join(", ") : undefined}>
+      <strong>{count}</strong>
+      {shown ? <span className="muted">{` · ${shown}${rest > 0 ? ` ${t("main.games.owners.more", { n: rest })}` : ""}`}</span> : null}
+    </p>
+  );
+}
+
 function GameCard({
   game,
   status,
@@ -112,6 +143,7 @@ function GameCard({
             ? t("main.games.rounds.lastPlayed", { date: lastPlayed })
             : t("main.games.rounds.never")}
       </p>
+      {game.ownership ? <OwnershipLine ownership={game.ownership} /> : null}
       {game.server ? <GameServerLine server={game.server} status={status} /> : null}
       <div className="games-pc-card__actions">
         {game.rounds.active > 0 ? (
@@ -157,7 +189,16 @@ function PcGames({ currentUser, ampIntegrationEnabled }: { currentUser: User; am
   const available = useMemo(() => FILTERS.filter((entry) => (games ?? []).some((game) => matchesFilter(game, entry))), [games]);
   // Nach neuem Laden (anderes Event) kann der gewählte Filter leer sein; dann gilt wieder „Alle“.
   const activeFilter: Filter = available.includes(filter) ? filter : "all";
-  const visible = useMemo(() => (games ?? []).filter((game) => matchesFilter(game, activeFilter)), [games, activeFilter]);
+  // Meistbesessene zuerst (im gewählten Event), danach alphabetisch wie vom Server geliefert.
+  const visible = useMemo(
+    () =>
+      (games ?? [])
+        .filter((game) => matchesFilter(game, activeFilter))
+        .map((game, index) => ({ game, index }))
+        .sort((a, b) => (b.game.ownership?.ownerCount ?? 0) - (a.game.ownership?.ownerCount ?? 0) || a.index - b.index)
+        .map(({ game }) => game),
+    [games, activeFilter]
+  );
 
   return (
     <section className="page-card games-section" aria-labelledby="games-pc-title">

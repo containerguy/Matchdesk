@@ -52,21 +52,24 @@ const games: GameOverviewEntry[] = [
     titleNorm: "counterstrike2",
     inCatalog: true,
     server: null,
-    rounds: { total: 3, inScope: 1, active: 1, lastPlayedAt: "2026-12-20T18:00:00.000Z" }
+    rounds: { total: 3, inScope: 1, active: 1, lastPlayedAt: "2026-12-20T18:00:00.000Z" },
+    ownership: { ownerCount: 6, circleSize: 8, owners: ["Anna", "Ben", "Cara", "Dora", "Emil", "Fritz"], steamAppId: "730" }
   },
   {
     title: "Minecraft Bedrock",
     titleNorm: "minecraftbedrock",
     inCatalog: true,
     server: { id: "b-mc", displayTitle: "Minecraft Bedrock", host: "mc.lan.example", port: 19132, connectScheme: "bedrock" },
-    rounds: { total: 0, inScope: 0, active: 0, lastPlayedAt: null }
+    rounds: { total: 0, inScope: 0, active: 0, lastPlayedAt: null },
+    ownership: null
   },
   {
     title: "Quake III",
     titleNorm: "quakeiii",
     inCatalog: false,
     server: null,
-    rounds: { total: 1, inScope: 0, active: 0, lastPlayedAt: "2026-11-02T18:00:00.000Z" }
+    rounds: { total: 1, inScope: 0, active: 0, lastPlayedAt: "2026-11-02T18:00:00.000Z" },
+    ownership: { ownerCount: 1, circleSize: 8, owners: null, steamAppId: null }
   }
 ];
 
@@ -140,18 +143,33 @@ describe("Seite „Spiele“", () => {
     expect(rendered.container.querySelector('a.games-tile[href="#games/arena"]')).toBeTruthy();
 
     const cards = Array.from(rendered.container.querySelectorAll(".games-pc-card"));
+    // Meistbesessene zuerst
     expect(cards.map((card) => card.querySelector("strong")?.textContent)).toEqual([
       "Counter-Strike 2",
-      "Minecraft Bedrock",
-      "Quake III"
+      "Quake III",
+      "Minecraft Bedrock"
     ]);
     expect(cards[0]!.textContent).toContain("1 offene Runde");
-    expect(cards[2]!.textContent).toContain("Zuletzt gespielt am");
+    expect(cards[0]!.textContent).toContain("6 von 8 haben es");
+    expect(cards[0]!.textContent).toContain("Anna, Ben, Cara, Dora und 2 weitere");
+    expect(cards[1]!.textContent).toContain("1 von 8 haben es");
+    expect(cards[1]!.textContent).toContain("Zuletzt gespielt am");
     // Server läuft: Verbinden-Link aus der Bindung
-    expect(cards[1]!.textContent).toContain("Server läuft");
-    expect(cards[1]!.querySelector('a[href^="minecraft://"]')).toBeTruthy();
+    expect(cards[2]!.textContent).toContain("Server läuft");
+    expect(cards[2]!.querySelector('a[href^="minecraft://"]')).toBeTruthy();
     // Orga darf Runden anlegen
-    expect(cards[2]!.querySelector(`a[href="${createRoundHref("Quake III")}"]`)).toBeTruthy();
+    expect(cards[1]!.querySelector(`a[href="${createRoundHref("Quake III")}"]`)).toBeTruthy();
+
+    const ownedFilter = Array.from(rendered.container.querySelectorAll(".games-filter button")).find(
+      (button) => button.textContent === "Viele haben es"
+    ) as HTMLButtonElement;
+    await act(async () => {
+      ownedFilter.click();
+      await flush();
+    });
+    expect(Array.from(rendered.container.querySelectorAll(".games-pc-card__head strong")).map((el) => el.textContent)).toEqual([
+      "Counter-Strike 2"
+    ]);
 
     const serverFilter = Array.from(rendered.container.querySelectorAll(".games-filter button")).find(
       (button) => button.textContent === "Mit Server"
@@ -160,7 +178,7 @@ describe("Seite „Spiele“", () => {
       serverFilter.click();
       await flush();
     });
-    expect(Array.from(rendered.container.querySelectorAll(".games-pc-card strong")).map((el) => el.textContent)).toEqual([
+    expect(Array.from(rendered.container.querySelectorAll(".games-pc-card__head strong")).map((el) => el.textContent)).toEqual([
       "Minecraft Bedrock"
     ]);
     await rendered.cleanup();

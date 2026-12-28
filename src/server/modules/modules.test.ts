@@ -121,6 +121,28 @@ export function register(ctx) {
 }
 `;
 
+const GAMES_SERVER = `
+export function register(ctx) {
+  ctx.games.provide((scope) => {
+    const mode = globalThis.__gamesMode ?? "ok";
+    if (mode === "fail") throw new Error("kaputt");
+    if (mode === "empty") return null;
+    if (mode === "huge") return { games: [{ title: "x", ownerCount: 1 }], filler: "y".repeat(300 * 1024) };
+    if (mode === "invalid") return { games: [{ title: "", ownerCount: -1 }] };
+    if (mode === "slow") return new Promise(() => undefined);
+    globalThis.__gamesScope = scope;
+    return {
+      circleSize: 4,
+      games: [
+        { title: "counter strike 2", steamAppId: "730", ownerCount: 3, owners: ["Anna", "Ben", "Cara"] },
+        { title: "Satisfactory", steamAppId: "526870", ownerCount: 2, owners: null },
+        { title: "Niemandsspiel", ownerCount: 0 }
+      ]
+    };
+  });
+}
+`;
+
 function buildPackage(
   version: string,
   options: { migrations?: Record<string, string>; manifest?: Record<string, unknown>; server?: string } = {}
@@ -559,6 +581,55 @@ describe("Modulverwaltung", () => {
       delete state.__kioskMode;
     }
   });
+
+  it("ergänzt die Seite Spiele um Beiträge von Modulen und lässt fehlerhafte weg", async () => {
+    publish([{ version: "1.0.0", pkg: buildPackage("1.0.0", { server: GAMES_SERVER }) }]);
+    const app = await start();
+    const admin = await adminSession(app);
+    const sourceId = await addDemoSource(admin);
+    await installAndEnable(admin, sourceId);
+    const current = (await admin.agent.get("/api/admin/settings").expect(200)).body.settings;
+    await admin.agent
+      .put("/api/admin/settings")
+      .set(CSRF_HEADER, admin.csrf)
+      .send({ ...current, gameCatalog: ["Counter-Strike 2", "Factorio"] })
+      .expect(200);
+    const state = globalThis as { __gamesMode?: string; __gamesScope?: unknown };
+    try {
+      state.__gamesMode = "ok";
+      const games = (await admin.agent.get("/api/games/overview").expect(200)).body.games as Array<{
+        title: string;
+        inCatalog: boolean;
+        ownership: unknown;
+      }>;
+      expect(games.map((game) => game.title)).toEqual(["Counter-Strike 2", "Factorio", "Satisfactory"]);
+      expect(games[0]).toMatchObject({
+        inCatalog: true,
+        ownership: { ownerCount: 3, circleSize: 4, owners: ["Anna", "Ben", "Cara"], steamAppId: "730" }
+      });
+      expect(games[1]!.ownership).toBeNull();
+      expect(games[2]).toMatchObject({ inCatalog: false, ownership: { ownerCount: 2, owners: null } });
+      expect(state.__gamesScope).toMatchObject({
+        mainEventId: null,
+        knownTitles: ["Counter-Strike 2", "Factorio"],
+        viewer: { role: "admin" }
+      });
+
+      for (const mode of ["fail", "empty", "huge", "invalid", "slow"]) {
+        state.__gamesMode = mode;
+        const body = (await admin.agent.get("/api/games/overview").expect(200)).body;
+        expect(body.games.map((game: { title: string }) => game.title)).toEqual(["Counter-Strike 2", "Factorio"]);
+      }
+
+      state.__gamesMode = "ok";
+      await admin.agent.post("/api/admin/modules/demo/disable").set(CSRF_HEADER, admin.csrf).send({}).expect(200);
+      const off = (await admin.agent.get("/api/games/overview").expect(200)).body.games;
+      expect(off.every((game: { ownership: unknown }) => game.ownership === null)).toBe(true);
+    } finally {
+      delete state.__gamesMode;
+      delete state.__gamesScope;
+    }
+  }, 20_000);
 
   it("lehnt ctx.kiosk.provide ohne kiosk im Manifest ab", async () => {
     publish([{ version: "1.0.0", pkg: buildPackage("1.0.0", { server: KIOSK_SERVER }) }]);
