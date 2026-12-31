@@ -142,6 +142,7 @@ describe("Admin-Restore aus S3", () => {
           matchdeskApi: 1,
           server: "server.mjs",
           tables: ["notiz_items"],
+          adminPage: true,
           settings: { type: "object", properties: { titel: { type: "string", default: "A" } } }
         })
       },

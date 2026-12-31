@@ -64,19 +64,30 @@ export function register(ctx) {
     const raw = ctx.rawBody(request);
     response.json({ body: request.body, raw: raw ? raw.toString("utf8") : null });
   });
+  globalThis.__demoStarts = (globalThis.__demoStarts ?? 0) + 1;
+  ctx.onStop(() => { globalThis.__demoStops = (globalThis.__demoStops ?? 0) + 1; });
+}
+`;
+
+/** Kanalmodul: `label` nur, wenn ein Test den alten Weg ohne `channels` im Manifest nachstellt. */
+function channelServer(label?: { de: string; en: string }) {
+  return `
+export function register(ctx) {
+  ctx.router.get("/hello", (_request, response) => { response.json({ ok: true }); });
   ctx.notifications.registerChannel({
     id: "demo",
-    label: { de: "Demo-Kanal", en: "Demo channel" },
+    label: ${JSON.stringify(label)},
     isAvailable: (user) => Boolean(user.phoneNumber),
     unavailableHint: { de: "Telefonnummer fehlt", en: "Phone number missing" },
     send: async (user, message) => {
       globalThis.__demoSent = [...(globalThis.__demoSent ?? []), { user: user.username, message }];
     }
   });
-  globalThis.__demoStarts = (globalThis.__demoStarts ?? 0) + 1;
-  ctx.onStop(() => { globalThis.__demoStops = (globalThis.__demoStops ?? 0) + 1; });
 }
 `;
+}
+
+const ICON = "M4 4h16v16H4z";
 
 function demoManifest(version: string, extra: Record<string, unknown> = {}) {
   return {
@@ -98,10 +109,8 @@ function demoManifest(version: string, extra: Record<string, unknown> = {}) {
       },
       additionalProperties: false
     },
-    menu: [
-      { path: "", label: "Demo", order: 40 },
-      { path: "verwaltung", label: "Demo-Verwaltung", order: 41, permission: "demo.manage" }
-    ],
+    menu: [{ path: "", label: "Demo", order: 40, icon: ICON, permission: "demo.manage" }],
+    adminPage: true,
     profile: { label: "Demo-Konto", order: 20, permission: "demo.manage" },
     tables: ["demo_notes"],
     ...extra
@@ -353,7 +362,7 @@ describe("Modulverwaltung", () => {
         version: "1.0.0",
         clientUrl: "/modules/demo/1.0.0/client.mjs",
         permissions: ["demo.write"],
-        menu: [expect.objectContaining({ path: "", label: "Demo", section: "mitmachen", description: null })],
+        menu: [],
         profile: null,
         i18n: { de: { "demo.title": "Demo" }, en: {} }
       })
@@ -377,7 +386,9 @@ describe("Modulverwaltung", () => {
       .expect((response) => expect(response.status).toBeLessThan(300));
     expect((await player.agent.get("/api/m/demo/hello").expect(200)).body.canManage).toBe(true);
     const granted = (await player.agent.get("/api/modules").expect(200)).body.modules[0];
-    expect(granted.menu).toHaveLength(2);
+    expect(granted.menu).toEqual([
+      expect.objectContaining({ path: "", label: "Demo", icon: ICON, section: "mitmachen", description: null })
+    ]);
     expect(granted.profile).toEqual({ label: "Demo-Konto", order: 20 });
 
     // Client-Datei gleiche Herkunft; Server-Code wird nicht ausgeliefert
@@ -499,7 +510,15 @@ describe("Modulverwaltung", () => {
   });
 
   it("meldet Benachrichtigungskanäle von Modulen an und beim Ausschalten wieder ab", async () => {
-    publish([{ version: "1.0.0", pkg: buildPackage("1.0.0") }]);
+    publish([
+      {
+        version: "1.0.0",
+        pkg: buildPackage("1.0.0", {
+          manifest: demoManifest("1.0.0", { menu: [], channels: [{ id: "demo", label: { de: "Demo-Kanal", en: "Demo channel" } }] }),
+          server: channelServer()
+        })
+      }
+    ]);
     const app = await start();
     const admin = await adminSession(app);
     const sourceId = await addDemoSource(admin);
@@ -507,7 +526,7 @@ describe("Modulverwaltung", () => {
     (globalThis as { __demoSent?: unknown[] }).__demoSent = [];
 
     expect(listNotificationChannels().find((channel) => channel.id === "demo")).toEqual(
-      expect.objectContaining({ moduleId: "demo", defaultEnabled: false })
+      expect.objectContaining({ moduleId: "demo", defaultEnabled: false, label: { de: "Demo-Kanal", en: "Demo channel" } })
     );
     const choices = (await admin.agent.get("/api/notifications/channels").expect(200)).body.channels;
     expect(choices).toEqual(expect.arrayContaining([expect.objectContaining({ id: "demo", enabled: false, available: true })]));
@@ -875,6 +894,98 @@ describe("Modulverwaltung", () => {
     expect(module).toEqual(expect.objectContaining({ state: "enabled", running: false }));
     expect(module.error).toContain("Prüfsumme");
   });
+
+  it("lehnt ein Paket ab, das die Modulregeln verletzt, und nennt die Regel", async () => {
+    publish([
+      { version: "1.0.0", pkg: buildPackage("1.0.0") },
+      { version: "1.1.0", pkg: buildPackage("1.1.0", { manifest: demoManifest("1.1.0", { adminPage: false }) }) }
+    ]);
+    const app = await start();
+    const admin = await adminSession(app);
+    const sourceId = await addDemoSource(admin);
+    const install = await admin.agent
+      .post("/api/admin/modules/install")
+      .set(CSRF_HEADER, admin.csrf)
+      .send({ sourceId, moduleId: "demo", version: "1.1.0", confirm: true })
+      .expect(422);
+    expect(install.body.error).toBe("manifest_ungueltig");
+    expect(JSON.stringify(install.body)).toContain("Einstellungen brauchen eine Admin-Seite.");
+    expect((await admin.agent.get("/api/admin/modules").expect(200)).body.modules).toEqual([]);
+
+    // Beim Aktualisieren genauso; die installierte Version läuft weiter
+    await installAndEnable(admin, sourceId, "1.0.0");
+    await admin.agent.post("/api/admin/modules/demo/update").set(CSRF_HEADER, admin.csrf).send({ confirm: true }).expect(422);
+    await admin.agent.get("/api/m/demo/hello").expect(200);
+    expect((await admin.agent.get("/api/admin/modules/demo").expect(200)).body.module).toEqual(
+      expect.objectContaining({ version: "1.0.0", running: true })
+    );
+  });
+
+  it("startet ein Modul nicht, das einen Kanal ohne Eintrag im Manifest anmeldet", async () => {
+    publish([
+      {
+        version: "1.0.0",
+        pkg: buildPackage("1.0.0", { server: channelServer({ de: "Heimlich", en: "Sneaky" }) })
+      }
+    ]);
+    const app = await start();
+    const admin = await adminSession(app);
+    const sourceId = await addDemoSource(admin);
+    await admin.agent
+      .post("/api/admin/modules/install")
+      .set(CSRF_HEADER, admin.csrf)
+      .send({ sourceId, moduleId: "demo", confirm: true })
+      .expect(200);
+    await admin.agent.post("/api/admin/modules/demo/enable").set(CSRF_HEADER, admin.csrf).send({}).expect(500);
+    expect((await admin.agent.get("/api/admin/modules/demo").expect(200)).body.module.error).toContain(
+      "Kanal demo ist nicht im Manifest angemeldet"
+    );
+    expect(listNotificationChannels().some((channel) => channel.id === "demo")).toBe(false);
+  });
+
+  it("lässt vor den Modulregeln installierte Module nach dem Kern-Update weiterlaufen", async () => {
+    publish([{ version: "1.0.0", pkg: buildPackage("1.0.0") }]);
+    let app = await start();
+    let admin = await adminSession(app);
+    await installAndEnable(admin, await addDemoSource(admin));
+    await app.close();
+    started = undefined;
+
+    // Stand eines älteren Kerns: verletzt M2 bis M7, kennt `channels` nicht, meldet trotzdem einen Kanal an
+    const legacy = demoManifest("1.0.0", {
+      menu: [{ path: "", label: "Demo" }, { path: "zwei", label: "Zwei" }],
+      secrets: ["DEMO_TOKEN"],
+      adminPage: false
+    });
+    expect(moduleManifestSchema.safeParse(legacy).success).toBe(false);
+    const pkg = buildPackage("1.0.0", { manifest: legacy, server: channelServer({ de: "Alt", en: "Old" }) });
+    const context = createDb();
+    context.sqlite.prepare("UPDATE modules SET manifest_json = ?, sha256 = ? WHERE id = 'demo'").run(JSON.stringify(legacy), sha256(pkg));
+    context.sqlite.close();
+    files.set(`${SOURCE_URL}/demo-1.0.0.tgz`, pkg);
+    // Auch das Nachladen fehlender Dateien (z. B. nach einem Restore) darf nicht scheitern
+    fs.rmSync(modulesDir, { recursive: true, force: true });
+
+    app = await start();
+    admin = await adminSession(app);
+    await admin.agent.get("/api/m/demo/hello").expect(200);
+    expect((await admin.agent.get("/api/modules").expect(200)).body.modules[0].menu).toHaveLength(2);
+    expect(listNotificationChannels().find((channel) => channel.id === "demo")?.label).toEqual({ de: "Alt", en: "Old" });
+  });
+
+  it("installiert die echten Startpakete beim Umstieg von 0.16 trotz älterer Manifeste", async () => {
+    const context = createDb();
+    const insert = context.sqlite.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES (?, 'true', ?)");
+    for (const key of ["featuresPizzaEnabled", "featuresGamePresenceEnabled"]) insert.run(key, new Date().toISOString());
+    context.sqlite.close();
+    const app = await start();
+    const admin = await adminSession(app);
+    const modules = (await admin.agent.get("/api/admin/modules").expect(200)).body.modules as Array<{ id: string; running: boolean }>;
+    expect(modules.map(({ id, running }) => ({ id, running }))).toEqual([
+      { id: "pizza", running: true },
+      { id: "presence", running: true }
+    ]);
+  }, 30_000);
 });
 
 describe("Manifest profile.permission", () => {
@@ -883,5 +994,41 @@ describe("Manifest profile.permission", () => {
       demoManifest("1.0.0", { profile: { label: "X", permission: "demo.gibtsnicht" } })
     );
     expect(result.success).toBe(false);
+  });
+});
+
+describe("Modulregeln M2 bis M7 im Manifest", () => {
+  const entry = { path: "", label: "Demo", icon: ICON, permission: "demo.manage" };
+  const channels = [{ id: "demo", label: "Demo" }];
+  const messagesOf = (extra: Record<string, unknown>) => {
+    const result = moduleManifestSchema.safeParse(demoManifest("1.0.0", extra));
+    return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+  };
+
+  it("nimmt ein Manifest an, das alle Regeln einhält", () => {
+    expect(messagesOf({})).toEqual([]);
+    expect(messagesOf({ menu: [], channels })).toEqual([]);
+    expect(messagesOf({ menu: [], settings: undefined, adminPage: false })).toEqual([]);
+    expect(moduleManifestSchema.parse(demoManifest("1.0.0")).channels).toEqual([]);
+  });
+
+  it.each([
+    ["M2: zwei Menüeinträge", { menu: [entry, { ...entry, path: "zwei" }] }, "menu: Ein Modul darf höchstens einen Menüeintrag haben."],
+    ["M3: Menüeintrag ohne Recht", { menu: [{ ...entry, permission: undefined }] }, "menu.0.permission: Menüpunkt braucht ein Recht aus `permissions`."],
+    ["M3: Recht nicht angemeldet", { menu: [{ ...entry, permission: "demo.fehlt" }] }, ": Menüpunkt verweist auf unbekanntes Recht demo.fehlt"],
+    ["M4: Menüeintrag ohne Icon", { menu: [{ ...entry, icon: undefined }] }, "menu.0.icon: Menüpunkt braucht ein Icon."],
+    ["M4: leeres Icon", { menu: [{ ...entry, icon: " " }] }, "menu.0.icon: Menüpunkt braucht ein Icon."],
+    ["M5: Kanal und Menüeintrag", { channels }, "channels: Ein Modul mit Benachrichtigungskanal gehört ins Profil, nicht ins Menü."],
+    ["M6: Zugangsdaten ohne Admin-Seite", { settings: undefined, secrets: ["DEMO_TOKEN"], adminPage: false }, "adminPage: Zugangsdaten brauchen eine Admin-Seite."],
+    ["M7: Einstellungen ohne Admin-Seite", { adminPage: false }, "adminPage: Einstellungen brauchen eine Admin-Seite."]
+  ])("%s", (_name, extra, message) => {
+    expect(messagesOf(extra)).toEqual([message]);
+  });
+
+  it.each([
+    ["fremde Kennung", [{ id: "sms", label: "SMS" }]],
+    ["doppelte Kennung", [...channels, ...channels]]
+  ])("lehnt Kanäle ab: %s", (_name, list) => {
+    expect(messagesOf({ menu: [], channels: list })).toHaveLength(1);
   });
 });

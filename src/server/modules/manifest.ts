@@ -40,10 +40,10 @@ const menuEntrySchema = z.object({
   /** Unterpfad der Modulseite: `#mitmachen/<id>/<path>`; leer = Startseite des Moduls. */
   path: z.string().regex(/^[a-z0-9-]{0,40}$/).default(""),
   label: localizedTextSchema,
-  /** SVG-Pfad (24×24), reserviert für künftige Icon-Anzeigen. */
+  /** SVG-Pfad (24×24). Pflicht beim Installieren (Modulregel M4). */
   icon: z.string().max(2000).optional(),
   order: z.number().int().min(0).max(1000).default(50),
-  /** Nur sichtbar mit diesem Recht; fehlt es, sehen alle Angemeldeten den Eintrag. */
+  /** Nur sichtbar mit diesem Recht aus `permissions`. Pflicht beim Installieren (Modulregel M3). */
   permission: z.string().optional(),
   /**
    * Sammelseite des Eintrags: `mitmachen` (Standard, `#mitmachen/…`) oder `games`
@@ -54,7 +54,19 @@ const menuEntrySchema = z.object({
   description: localizedTextSchema.optional()
 });
 
-export const moduleManifestSchema = z
+/** Benachrichtigungskanal, den das Modul mit `ctx.notifications.registerChannel` mit Leben füllt. */
+const channelSchema = z.object({
+  /** Beginnt mit der Modul-ID, z. B. `sms` im Modul `sms`. */
+  id: z.string().regex(/^[a-z][a-z0-9]{1,31}$/, "Kanal-ID: 2–32 Zeichen, nur Kleinbuchstaben und Ziffern"),
+  label: localizedTextSchema
+});
+
+/**
+ * Manifest eines bereits installierten Moduls: Aufbau und Verweise, aber ohne die Modulregeln M2–M7.
+ * Nur für Gespeichertes und die Startpakete, damit ein Kern-Update keine laufenden Module abschaltet.
+ * Neue Pakete prüft `moduleManifestSchema`.
+ */
+export const storedManifestSchema = z
   .object({
     id: moduleIdSchema,
     name: localizedTextSchema,
@@ -71,7 +83,15 @@ export const moduleManifestSchema = z
     /** JSON-Schema (Objekt) der Einstellungen; Vorgaben über `default` je Eigenschaft. */
     settings: z.record(z.string(), z.unknown()).optional(),
     menu: z.array(menuEntrySchema).default([]),
-    /** Hat das Modul eine eigene Admin-Unterseite (aus client.mjs)? */
+    /**
+     * Benachrichtigungskanäle des Moduls. Das Feld fehlt nur bei Modulen, die vor dieser Regel
+     * installiert wurden; `moduleManifestSchema` füllt es sonst immer.
+     */
+    channels: z.array(channelSchema).optional(),
+    /**
+     * Das Modul hat Betriebsdaten unter Admin › Module › <Modul>. Pflicht mit `secrets` oder
+     * `settings` (deren Formulare baut der Kern); eigene Inhalte liefert `Admin` aus client.mjs.
+     */
     adminPage: z.boolean().default(false),
     /** Eigener Bereich im Profil (`#login/m-<id>`), gerendert von `Profile` aus client.mjs. */
     profile: z
@@ -127,9 +147,42 @@ export const moduleManifestSchema = z
     if (manifest.settings && manifest.settings.type !== "object") {
       issue.addIssue({ code: "custom", message: "settings muss ein JSON-Schema vom Typ object sein" });
     }
+    const channelIds = new Set<string>();
+    for (const [index, channel] of (manifest.channels ?? []).entries()) {
+      const path = ["channels", index, "id"];
+      if (!channel.id.startsWith(manifest.id) || channel.id === "mail" || channel.id === "push") {
+        issue.addIssue({ code: "custom", path, message: `Kanal ${channel.id} muss mit der Modul-ID ${manifest.id} beginnen (nicht mail oder push)` });
+      }
+      if (channelIds.has(channel.id)) {
+        issue.addIssue({ code: "custom", path, message: `Kanal ${channel.id} ist doppelt` });
+      }
+      channelIds.add(channel.id);
+    }
   });
 
-export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
+/** Manifest eines Pakets beim Installieren und Aktualisieren, mit den Modulregeln M2–M7 (HCI-104). */
+export const moduleManifestSchema = storedManifestSchema
+  .superRefine((manifest, issue) => {
+    const fail = (path: Array<string | number>, message: string) => issue.addIssue({ code: "custom", path, message });
+    // M2: ein Modul, ein Menüpunkt. Weitere Ansichten sind Unterpfade der Modulseite.
+    if (manifest.menu.length > 1) fail(["menu"], "Ein Modul darf höchstens einen Menüeintrag haben.");
+    for (const [index, entry] of manifest.menu.entries()) {
+      // M3: die Existenz des Rechts prüft schon storedManifestSchema.
+      if (!entry.permission) fail(["menu", index, "permission"], "Menüpunkt braucht ein Recht aus `permissions`.");
+      // M4
+      if (!entry.icon?.trim()) fail(["menu", index, "icon"], "Menüpunkt braucht ein Icon.");
+    }
+    // M5
+    if (manifest.channels?.length && manifest.menu.length > 0) {
+      fail(["channels"], "Ein Modul mit Benachrichtigungskanal gehört ins Profil, nicht ins Menü.");
+    }
+    // M6 und M7
+    if (manifest.secrets.length > 0 && !manifest.adminPage) fail(["adminPage"], "Zugangsdaten brauchen eine Admin-Seite.");
+    if (manifest.settings && !manifest.adminPage) fail(["adminPage"], "Einstellungen brauchen eine Admin-Seite.");
+  })
+  .transform((manifest) => ({ ...manifest, channels: manifest.channels ?? [] }));
+
+export type ModuleManifest = z.infer<typeof storedManifestSchema>;
 export type ModulePermissionDef = ModuleManifest["permissions"][number];
 
 /** Index-Datei einer Modul-Quelle (`matchdesk-source.json`). */
