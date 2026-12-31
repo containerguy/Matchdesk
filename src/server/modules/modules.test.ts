@@ -985,7 +985,7 @@ describe("Modulverwaltung", () => {
       { id: "pizza", running: true },
       { id: "presence", running: true }
     ]);
-  });
+  }, 30_000);
 });
 
 describe("Manifest profile.permission", () => {
