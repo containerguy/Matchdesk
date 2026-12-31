@@ -879,19 +879,22 @@ function ModuleDetail({ module, currentUser, onBack }: { module: InstalledModule
       ) : null}
 
       {module.adminPage && module.running && module.clientUrl && runtime ? (
-        <>
-          <h3>{tx("moduleAdmin")}</h3>
-          <ModuleSlot
-            key={adminKey}
-            info={runtimeInfo}
-            locale={locale}
-            pick={(definition) => definition.Admin as React.ComponentType<never> | undefined}
-            render={(Admin) => {
-              const Component = Admin as unknown as React.ComponentType<ModuleAdminProps>;
-              return <Component user={currentUser} settings={settings ?? {}} reloadSettings={load} />;
-            }}
-          />
-        </>
+        <ModuleSlot
+          key={adminKey}
+          info={runtimeInfo}
+          locale={locale}
+          pick={(definition) => definition.Admin as React.ComponentType<never> | undefined}
+          render={(Admin) => {
+            const Component = Admin as unknown as React.ComponentType<ModuleAdminProps>;
+            // Überschrift nur mit Inhalt: `adminPage` steht auch bei Modulen, die nur Einstellungen haben.
+            return (
+              <>
+                <h3>{tx("moduleAdmin")}</h3>
+                <Component user={currentUser} settings={settings ?? {}} reloadSettings={load} />
+              </>
+            );
+          }}
+        />
       ) : null}
     </section>
   );

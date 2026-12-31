@@ -26,7 +26,7 @@ import {
   type NotificationUser
 } from "../notifications/dispatcher";
 import { coreEventNames, onCoreEvent, type CoreEventMap, type CoreEventName } from "./core-events";
-import type { ModuleManifest } from "./manifest";
+import type { LocalizedText, ModuleManifest } from "./manifest";
 import { can, type CanOptions, type PermissionActor } from "./permissions";
 
 export type ModuleUser = ReturnType<typeof publicUser>;
@@ -49,7 +49,8 @@ export type ModuleNotification = {
 export type ModuleNotificationChannel = {
   /** Kanal-ID: beginnt mit der Modul-ID, z. B. `sms` im Modul `sms` oder `telegrambot` im Modul `telegram`. */
   id: string;
-  label: { de: string; en: string };
+  /** Nur für Module von vor `channels` im Manifest; sonst zählt der Name aus dem Manifest. */
+  label?: { de: string; en: string };
   /** Kann der Kanal diesen Benutzer erreichen (Telefonnummer, verknüpftes Konto)? */
   isAvailable: (user: ModuleUser) => boolean;
   /** Steht im Profil, solange der Kanal den Benutzer nicht erreichen kann. */
@@ -190,7 +191,8 @@ export type ModuleContext = {
     toEventParticipants: (mainEventId: string, payload: PushPayload) => Promise<void>;
   };
   /**
-   * Eigener Benachrichtigungskanal (Opt-in im Profil). Wird beim Ausschalten, Aktualisieren und
+   * Verhalten eines Benachrichtigungskanals, den das Manifest unter `channels` anmeldet (Opt-in im
+   * Profil). Wird beim Ausschalten, Aktualisieren und
    * Herunterfahren automatisch abgemeldet; die gespeicherte Auswahl der Benutzer bleibt.
    */
   notifications: { registerChannel: (channel: ModuleNotificationChannel) => void };
@@ -216,6 +218,20 @@ export type ModuleContext = {
 export type ModuleServerEntry = {
   register: (ctx: ModuleContext) => unknown;
 };
+
+function bilingual(text: LocalizedText) {
+  return typeof text === "string" ? { de: text, en: text } : { de: text.de, en: text.en ?? text.de };
+}
+
+/**
+ * Name eines Kanals aus dem Manifest. Ohne `channels` wurde das Modul installiert, bevor es das Feld
+ * gab: dann gilt weiter der Name aus registerChannel. `undefined` = Kanal nicht angemeldet.
+ */
+function channelLabel(manifest: ModuleManifest, channel: ModuleNotificationChannel) {
+  if (!manifest.channels) return channel.label;
+  const declared = manifest.channels.find((entry) => entry.id === channel.id);
+  return declared ? bilingual(declared.label) : undefined;
+}
 
 export function createModuleContext(input: {
   context: DatabaseContext;
@@ -317,9 +333,13 @@ export function createModuleContext(input: {
         if (!channel.id.startsWith(id)) {
           throw new Error(`${prefix} Kanal-ID ${channel.id} muss mit der Modul-ID ${id} beginnen.`);
         }
+        const label = channelLabel(manifest, channel);
+        if (!label) {
+          throw new Error(`${prefix} Kanal ${channel.id} ist nicht im Manifest angemeldet (channels).`);
+        }
         registerNotificationChannel({
           id: channel.id,
-          label: channel.label,
+          label,
           moduleId: id,
           defaultEnabled: false,
           unavailableHint: channel.unavailableHint,

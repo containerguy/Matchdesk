@@ -15,6 +15,7 @@ import {
   localize,
   MATCHDESK_MODULE_API,
   moduleManifestSchema,
+  storedManifestSchema,
   sourceIndexSchema,
   type ModuleManifest,
   type SourceIndex
@@ -106,6 +107,8 @@ type Runtime = ModuleRuntimeHandles & {
   manifest: ModuleManifest;
   directory: string;
 };
+
+type ManifestSchema = typeof moduleManifestSchema | typeof storedManifestSchema;
 
 type DownloadedPackage = {
   manifest: ModuleManifest;
@@ -215,7 +218,7 @@ function mapModule(row: RawModuleRow): ModuleRow {
     packageUrl: row.package_url,
     previousVersion: row.previous_version,
     state: row.state,
-    manifest: moduleManifestSchema.parse(JSON.parse(row.manifest_json)),
+    manifest: storedManifestSchema.parse(JSON.parse(row.manifest_json)),
     lastError: row.last_error,
     installedAt: row.installed_at,
     enabledAt: row.enabled_at,
@@ -462,7 +465,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
 
   // ---------- Pakete ----------
 
-  function parsePackage(entries: TarEntry[]): ModuleManifest {
+  function parsePackage(entries: TarEntry[], schema: ManifestSchema): ModuleManifest {
     const manifestEntry = entries.find((entry) => entry.path === "manifest.json");
     if (!manifestEntry) throw new ModuleError("paket_ohne_manifest", 422, "Paket enthält keine manifest.json.");
     let raw: unknown;
@@ -471,7 +474,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     } catch {
       throw new ModuleError("manifest_ungueltig", 422, "manifest.json ist kein gültiges JSON.");
     }
-    const result = moduleManifestSchema.safeParse(raw);
+    const result = schema.safeParse(raw);
     if (!result.success) {
       throw new ModuleError(
         "manifest_ungueltig",
@@ -544,7 +547,13 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
     return pkg;
   }
 
-  function verifyPackage(buffer: Buffer, expectedSha: string, packageUrl: string): DownloadedPackage {
+  /** `schema`: neue Pakete müssen die Modulregeln erfüllen, bereits installierte und Startpakete nicht. */
+  function verifyPackage(
+    buffer: Buffer,
+    expectedSha: string,
+    packageUrl: string,
+    schema: ManifestSchema = moduleManifestSchema
+  ): DownloadedPackage {
     const actual = sha256(buffer);
     if (actual !== expectedSha) {
       throw new ModuleError("paket_pruefsumme_falsch", 422, "Prüfsumme des Pakets stimmt nicht.", {
@@ -560,7 +569,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
       throw error;
     }
     entries.push({ path: PACKAGE_FILE, data: buffer });
-    return { manifest: parsePackage(entries), entries, sha256: actual, packageUrl };
+    return { manifest: parsePackage(entries, schema), entries, sha256: actual, packageUrl };
   }
 
   function versionDirectory(id: string, version: string) {
@@ -620,7 +629,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
         source ? authHeaders(source, module.packageUrl) : {}
       );
     }
-    const pkg = verifyPackage(buffer, module.sha256, module.packageUrl ?? "");
+    const pkg = verifyPackage(buffer, module.sha256, module.packageUrl ?? "", storedManifestSchema);
     if (pkg.manifest.id !== module.id || pkg.manifest.version !== module.version) {
       throw new ModuleError("manifest_passt_nicht", 422);
     }
@@ -708,7 +717,7 @@ export function createModuleManager(context: DatabaseContext, options: ModuleMan
    * damit spätere Updates von dort kommen. Gibt `false` zurück, wenn das Modul schon installiert ist.
    */
   async function installBundled(buffer: Buffer, input: { settings?: Record<string, unknown> } = {}) {
-    const pkg = verifyPackage(buffer, sha256(buffer), "bundled");
+    const pkg = verifyPackage(buffer, sha256(buffer), "bundled", storedManifestSchema);
     const id = pkg.manifest.id;
     if (getModule(id)) return false;
     writePackage(pkg);
